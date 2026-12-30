@@ -205,6 +205,12 @@ function updateTactical(r,dt){
   r.nutWalls=r.nutWalls.filter(w=>!w.destroyed)
 }
 
+function restoreWeaponAfterMineDepletion(r){
+  if(r.tacticalMode!=='mine'||r.mineCharges>0)return
+  r.tacticalMode='weapon'
+  emit(r,'tactical-mode',{mode:'weapon'})
+}
+
 function distanceToVine(m,anchors){
   if(anchors.length<1)return Infinity
   const a=anchors[0]
@@ -857,15 +863,18 @@ export function tick(r,input={},dt=1/60){
     deployVine(r,aim)
   }
   if(input.tacticalCycle)cycleTactical(r)
+  let tacticalPlaced=false
   if(input.tacticalPlace){
     const aim=input.aimPoint??{x:r.x+Math.sin(r.yaw)*10,z:r.z-Math.cos(r.yaw)*10}
-    deployTactical(r,r.tacticalMode,aim)
+    tacticalPlaced=deployTactical(r,r.tacticalMode,aim)
   }
   updateTactical(r,dt)
+  restoreWeaponAfterMineDepletion(r)
   updateVine(r,dt)
   interact(r,input.interact)
   director(r,dt)
-  weapon(r,r.tacticalMode==='weapon'?input:{...input,fire:false},dt)
+  const weaponInput=r.tacticalMode==='weapon'&&!tacticalPlaced?input:{...input,fire:false}
+  weapon(r,weaponInput,dt)
   r.shots=r.shots.filter(s=>fly(r,s,dt))
   r.hazards=r.hazards.filter(h=>updateHazard(r,h,dt))
   for(const m of r.mobs){

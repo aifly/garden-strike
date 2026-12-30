@@ -434,7 +434,7 @@ test('tactical slot cycles weapon, potato mine and nut wall without firing the m
   const ammo=r.ammo
   assert.equal(r.tacticalMode,'weapon')
   assert.equal(cycleTactical(r),'mine')
-  tick(r,{fire:true,aimPoint:{x:r.x,y:r.y+1,z:r.z-5}})
+  tick(r,{fire:true,tacticalPlace:true,aimPoint:{x:r.x,y:r.y+1,z:r.z-5}})
   assert.equal(r.ammo,ammo)
   assert.equal(cycleTactical(r),'wall')
   assert.equal(cycleTactical(r),'weapon')
@@ -457,6 +457,21 @@ test('potato mine arms, explodes on contact and grows a temporary nut wall',()=>
   assert.equal(r.nutWalls.length,1)
   assert.ok(r.events.some(e=>e.type==='mine-trigger'))
   assert.ok(r.events.some(e=>e.type==='nut-wall'))
+})
+
+test('mine depletion restores the weapon and allows firing again',()=>{
+  const r=empty()
+  r.mineCharges=1
+  cycleTactical(r)
+  assert.equal(r.tacticalMode,'mine')
+  const at={x:0,z:34}
+  const ammo=r.ammo
+  tick(r,{tacticalPlace:true,aimPoint:at})
+  assert.equal(r.mineCharges,0)
+  assert.equal(r.tacticalMode,'weapon')
+  assert.ok(r.events.some(e=>e.type==='tactical-mode'&&e.mode==='weapon'))
+  tick(r,{fire:true,tacticalPlace:true,aimPoint:{x:r.x,y:r.y+1,z:r.z-5}})
+  assert.ok(r.ammo<ammo)
 })
 
 test('nearby zombies target and damage the nut wall before the player',()=>{

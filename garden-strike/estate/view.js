@@ -149,7 +149,9 @@ export function createView(canvas,overlay){
     }
     const mode=r.tacticalMode
     const aim=control?.aimPoint
-    if((mode==='mine'||mode==='wall')&&aim&&Number.isFinite(aim.x)&&Number.isFinite(aim.z)){
+    const mineReady=mode==='mine'&&(r.mineCharges??0)>0
+    const wallReady=mode==='wall'&&(r.nutWallCooldown??0)<=0&&!walls.some(w=>w.hp>0&&!w.destroyed)
+    if((mineReady||wallReady)&&aim&&Number.isFinite(aim.x)&&Number.isFinite(aim.z)){
       const x=aim.x,z=aim.z,y=heightAt(x,z)+.04
       const ghost=take('tacticalGhost'+mode,()=>itemModel(mode==='mine'?'potatoMine':'nutWall'),x,y,z)
       ghost.rotation.y=r.yaw
