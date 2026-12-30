@@ -167,6 +167,50 @@ function peaBody(root) {
   seeds.attach(root, 'seeds', undefined, true)
 }
 
+// A grounded pea-shooter silhouette for the estate battle camera. The old
+// pod body read like a flying craft at small scale, so the level art uses a
+// thick stem, broad leaf collar and a glossy pea head with a clear muzzle.
+function peaShooterBody(root) {
+  const stem = new Sculpture()
+  stem.strand([v(0,.02,.04),v(-.04,.36,.02),v(.03,.72,-.02),v(0,.96,-.04)],
+    t=>.145-.035*t,t=>mix(0x2f731e,0x9fd02b,t),16,8)
+  stem.attach(root,'pea shooter stem')
+
+  const head = new THREE.Group()
+  head.name='pea shooter head'
+  head.position.set(0,1.26,-.07)
+  root.add(head)
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(.56,24,16),new THREE.MeshPhongMaterial({
+    color:0x91d52b,emissive:0x173c08,shininess:54,specular:0xdfff97
+  }))
+  shell.scale.set(1,.95,.92)
+  head.add(shell)
+  const cheek = new THREE.Mesh(new THREE.SphereGeometry(.18,14,10),new THREE.MeshPhongMaterial({
+    color:0xc9f36a,emissive:0x264d0c,shininess:74,specular:0xffffd5
+  }))
+  cheek.position.set(-.19,.2,.42)
+  cheek.scale.set(.72,.5,.24)
+  head.add(cheek)
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(.44,.065,8,24),new THREE.MeshPhongMaterial({
+    color:0x4d9d1d,emissive:0x102d08,shininess:26
+  }))
+  collar.rotation.x=PI/2
+  collar.position.z=.04
+  head.add(collar)
+  const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(.13,.17,.13,16),new THREE.MeshPhongMaterial({
+    color:0x245b16,emissive:0x071d05,shininess:32
+  }))
+  nozzle.rotation.x=PI/2
+  nozzle.position.set(0,-.04,.52)
+  nozzle.name='pea nozzle'
+  head.add(nozzle)
+  const muzzle = new THREE.Object3D()
+  muzzle.position.set(0,-.04,.61)
+  head.add(muzzle)
+  root.userData.shooterPart=head
+  root.userData.shooterMuzzle=muzzle
+}
+
 function peaGun(root, side) {
   const gun = new Sculpture()
   const joint = v(side*.23,.23,-.26)
@@ -350,12 +394,12 @@ export function buildPlant(type) {
   const cabbage = type === 'cabbage'
   root.name = cabbage ? '卷心菜重炮' : '豌豆飞梭'
   if (cabbage) cabbageBody(root)
-  else peaBody(root)
+  else peaShooterBody(root)
   const wings = sides.map(s => wing(root,s,cabbage))
   const secondary = sides.map(s => wing(root,s,cabbage,true))
-  const guns = cabbage ? [cabbageSling(root)] : sides.map(s => peaGun(root,s))
+  const guns = cabbage ? [cabbageSling(root)] : [{part:root.userData.shooterPart,muzzle:root.userData.shooterMuzzle}]
   const flowering = new Sculpture()
-  for (const side of sides) {
+  if (cabbage) for (const side of sides) {
     flowering.strand([v(side*.1,.07,-.13),v(side*.49,.15,.01),v(side*.67,.34,-.09),
       v(side*.80,.39,-.15),v(side*.84,.27,-.14),v(side*.75,.26,-.14)], t=>.037*(1-.73*t), gold,18)
     flower(flowering,side*.87,.21,-.03)

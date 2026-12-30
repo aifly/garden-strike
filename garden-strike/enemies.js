@@ -4,9 +4,12 @@ import * as THREE from './vendor/three.module.js'
 // then reused by all instances. Damage tint is independent for each actor.
 const PI = Math.PI
 const sides = [-1, 1]
-const skin = 0xb985d3, blush = 0xd39add, shade = 0x704287
-const hair = 0x4c1968, plum = 0x89239e, dark = 0x291329
-const sole = 0x40242a, leather = 0x814126, brass = 0xffb233, leaf = 0x688129
+// The first-level reference uses garden-zombie colors rather than the older
+// purple monster palette. Keep the same articulated geometry so movement and
+// hit reactions remain unchanged while the silhouettes read closer to the UI.
+const skin = 0x839b76, blush = 0xb5c68e, shade = 0x4e6449
+const hair = 0x3b3026, plum = 0x665142, dark = 0x1e241b
+const sole = 0x2f3028, leather = 0x6e4930, brass = 0xd59a3d, leaf = 0x5d7c32
 const primitives = new Map(), templates = new Map()
 const unit = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0)
 const matrix = new THREE.Matrix4(), normal = new THREE.Matrix3()
@@ -217,6 +220,13 @@ function gardener(type) {
   chest.oval(suit,[0,-.067,-.01],[.334,.275,.235],undefined,.73)
   chest.oval(suit,[0,.11,.15],[.23,.186,.103],undefined,.53)
   chest.bar(0xfbc564,[0,.128,.258],[.102,.013,.008])
+  // A worn red tie and pale collar make the garden zombies readable at a
+  // distance, matching the reference art's old-school gardener outfit.
+  if(type!=='boss') {
+    chest.bar(0xd13b32,[0,.018,.255],[.036,.125,.012],[0,0,.02])
+    chest.bar(0xe4d7b8,[-.067,.117,.253],[.052,.026,.012],[0,0,-.28])
+    chest.bar(0xe4d7b8,[.067,.117,.253],[.052,.026,.012],[0,0,.28])
+  }
   chest.oval(0x432c35,[0,-.138,0],[.335,.062,.238],undefined,.62)
   chest.bar(brass,[0,-.139,.247],[.06,.039,.008])
   for (const s of sides) {
@@ -284,9 +294,20 @@ function gardener(type) {
   }
   if (shield) {
     const cart = new Part()
-    cart.oval(0x244f68,[0,.032,.12],[.502,.382,.128],[.19,0,0],.36,14)
-    cart.oval(0x4695b9,[0,.032,.149],[.475,.342,.133],[.19,0,0],.4,14)
-    cart.bar(0x8dbdc3,[0,.398,.205],[.535,.039,.036])
+    // Shield zombies carry a broad wooden planter lid with a white flower,
+    // closer to the warm garden prop shown in the level UI.
+    cart.oval(0x6a4329,[0,.032,.12],[.502,.382,.128],[.19,0,0],.36,14)
+    cart.oval(0xa96f3d,[0,.032,.149],[.475,.342,.133],[.19,0,0],.4,14)
+    cart.bar(0xd7a04d,[0,.398,.205],[.535,.039,.036])
+    cart.bar(0x5a351f,[0,.032,.29],[.034,.34,.018],[.19,0,0])
+    for(const s of sides)cart.bar(0x7c4b2c,[s*.21,.032,.286],[.022,.32,.015],[.19,0,0])
+    const flowerCenter=[0,.08,.314]
+    for(let i=0;i<5;i++){
+      const a=i*2*PI/5
+      cart.oval(0xfff1c7,[flowerCenter[0]+Math.sin(a)*.095,flowerCenter[1]+Math.cos(a)*.095,flowerCenter[2]],
+        [.055,.075,.018],[0,0,-a],1,8)
+    }
+    cart.oval(0xf0b72d,flowerCenter,[.042,.042,.022],undefined,1,8)
     for (const s of sides) {
       cart.rod(0x8e4c27,[s*.391,.184,.111],[s*.38,.183,-.479],.043)
       cart.bar(0xfdb638,[s*.104,.036,.292],[.136,.042,.016],[.19,0,-s*.567])
