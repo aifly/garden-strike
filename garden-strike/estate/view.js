@@ -120,6 +120,52 @@ export function createView(canvas,overlay){
       ring.scale.setScalar(radius)
     }
   }
+  function tacticalItems(r,control){
+    const mines=r.potatoMines||r.tacticalMines||r.mines||[]
+    for(const mine of mines){
+      if(mine.used||mine.destroyed||mine.expired)continue
+      const y=heightAt(mine.x,mine.z)
+      const model=take('potatoMine'+mine.id,()=>itemModel('potatoMine'),mine.x,y,mine.z)
+      model.rotation.y=mine.id*.73
+      const beacon=model.userData.beacon
+      if(beacon)beacon.scale.y=.75+.28*(.5+.5*sin(r.time*10))
+      const ring=take('mineRing'+mine.id,()=>new T.Mesh(new T.RingGeometry(.96,1,72),new T.MeshBasicMaterial({color:0xff8a25,transparent:true,opacity:.72,side:T.DoubleSide,depthWrite:false})),mine.x,y+.035,mine.z)
+      ring.rotation.x=-PI/2
+      ring.scale.setScalar(mine.radius||3.2)
+      shadow({x:mine.x,y,z:mine.z},1.8,1.4)
+    }
+    const walls=r.nutWalls||r.walls||[]
+    for(const wall of walls){
+      if(wall.destroyed||wall.hp<=0)continue
+      const y=heightAt(wall.x,wall.z)
+      const model=take('nutWall'+wall.id,()=>itemModel('nutWall'),wall.x,y,wall.z)
+      model.rotation.y=wall.yaw??wall.angle??0
+      const ratio=Math.max(0,Math.min(1,(wall.hp??wall.max??1)/(wall.max||1)))
+      model.scale.set(1,.78+.22*ratio,1)
+      const shell=model.userData.shell
+      if(shell?.material?.color)shell.material.color.setHex(ratio<.34?0x86562f:ratio<.66?0xa97135:0xc78a3d)
+      shadow({x:wall.x,y,z:wall.z},4.5,1.6)
+    }
+    const mode=r.tacticalMode
+    const aim=control?.aimPoint
+    if((mode==='mine'||mode==='wall')&&aim&&Number.isFinite(aim.x)&&Number.isFinite(aim.z)){
+      const x=aim.x,z=aim.z,y=heightAt(x,z)+.04
+      const ghost=take('tacticalGhost'+mode,()=>itemModel(mode==='mine'?'potatoMine':'nutWall'),x,y,z)
+      ghost.rotation.y=r.yaw
+      ghost.scale.setScalar(mode==='wall'?1:.82)
+      ghost.traverse(node=>{
+        if(!node.material)return
+        node.material.transparent=true
+        node.material.opacity=.32
+        node.material.depthWrite=false
+      })
+      if(mode==='mine'){
+        const ring=take('mineGhostRing',()=>new T.Mesh(new T.RingGeometry(.96,1,72),new T.MeshBasicMaterial({color:0xffb52e,transparent:true,opacity:.6,side:T.DoubleSide,depthWrite:false})),x,y+.03,z)
+        ring.rotation.x=-PI/2
+        ring.scale.setScalar(3.2)
+      }
+    }
+  }
   function vinePreview(r){
     const anchors=Array.isArray(r.vineAnchors)?r.vineAnchors:[]
     if(anchors.length<2)return
@@ -264,6 +310,7 @@ export function createView(canvas,overlay){
     for(const p of pools.values())p.count=0
     c.clearRect(0,0,w,h)
     gardenItems(r)
+    tacticalItems(r,control)
     vinePreview(r)
     if(control.aim && control.aimPoint && r.plant==='cabbage' && !r.reload)forecast(r,control)
     for(const m of r.mobs)enemy(m,t)

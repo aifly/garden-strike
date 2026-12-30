@@ -4,6 +4,7 @@ import { cards } from './sim.js?v=3'
 
 const $ = id => document.getElementById(id)
 const names = {pea:'豌豆飞梭', cabbage:'卷心菜重炮', vine:'藤蔓捕手'}
+const tacticalNames = {weapon:'战术槽', mine:'土豆地雷', wall:'坚果墙'}
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
 const percent = value => Math.round(clamp(value,0,1)*1000)/10 + '%'
 const format = value => value.toLocaleString('zh-CN')
@@ -216,6 +217,7 @@ const controls = [
   ['左键 / F','射击'],['右键','瞄准 / 蓄力'],
   ['Shift','冲刺'],['Space','闪避'],
   ['R','换弹'],['Q','释放大招'],
+  ['V','切换土豆地雷 / 坚果墙'],
   ['C','设网聚敌（藤蔓捕手）'],
   ['E','互动'],['Esc / P','暂停'],['M','庄园全图'],['1 / 2 / 3','选择强化']
 ]
@@ -372,6 +374,21 @@ export function createHUD(actions) {
     $('dodge').classList.toggle('cooling',run.dodge>0)
     $('vineAction').hidden = run.plant!=='vine'
     $('vineAction').classList.toggle('ready',run.plant==='vine' && !!run.vineReady)
+    const tacticalMode = run.tacticalMode || 'weapon'
+    const tactical = $('tacticalAction')
+    tactical.classList.toggle('ready',tacticalMode!=='weapon')
+    tactical.classList.toggle('mine',tacticalMode==='mine')
+    tactical.classList.toggle('wall',tacticalMode==='wall')
+    label('tacticalLabel',tacticalNames[tacticalMode]||tacticalNames.weapon)
+    const mineCharges = run.mineCharges ?? run.potatoMines?.filter(m=>!m.used&&!m.triggered).length ?? run.tacticalMines?.filter(m=>!m.used).length
+    const wallActive = run.nutWalls?.some(w=>!w.destroyed&&w.hp>0)
+    const wallCooldown = run.nutWallCooldown ?? 0
+    const tacticalCount = tacticalMode==='mine'
+      ? Number.isFinite(mineCharges)?'×'+mineCharges:''
+      : tacticalMode==='wall'
+        ? wallActive?'已部署':wallCooldown>0?wallCooldown.toFixed(1)+'s':'可用'
+        : ''
+    label('tacticalCount',tacticalCount)
     label('cooldown',run.dodge>0?run.dodge.toFixed(1):'')
     $('ammo').classList.toggle('low',run.ammo<=run.capacity*.2)
     label('rounds',String(run.ammo))
@@ -382,7 +399,8 @@ export function createHUD(actions) {
     $('charge').style.strokeDashoffset = String(1-run.charge)
     $('hit').style.opacity = String(clamp((hitUntil-now)/48,0,1))
     label('prompt',run.prompt)
-    label('focus',!locked && run.status==='playing'?'点击画面控制视角':'')
+    const tacticalPrompt = tacticalMode==='mine'?'左键埋下土豆地雷':tacticalMode==='wall'?'左键部署坚果墙':'点击画面控制视角'
+    label('focus',!locked && run.status==='playing'?tacticalPrompt:'')
     if (now>noticeUntil) label('toast','')
     if (now>=mapAt) {
       drawRadar(radar,image,run)

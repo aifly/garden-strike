@@ -1,5 +1,5 @@
 import {moveVector} from './camera.js'
-const codes=new Set(['KeyW','KeyA','KeyS','KeyD','KeyF','KeyQ','KeyE','KeyR','KeyC','KeyP','ShiftLeft','ShiftRight','Space','Escape','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'])
+const codes=new Set(['KeyW','KeyA','KeyS','KeyD','KeyF','KeyQ','KeyE','KeyR','KeyC','KeyV','KeyP','ShiftLeft','ShiftRight','Space','Escape','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'])
 const limit=n=>Math.max(-1.04,Math.min(.93,n))
 
 // Continuous input (movement, aim, held fire) is distinct from commands that must
@@ -89,7 +89,8 @@ export function controls(canvas,actions){
       ...moveVector(right,is('KeyW')-is('KeyS'),yaw),right,yaw,pitch,
       sprint:down.has('ShiftLeft')||down.has('ShiftRight'),aim,
       fire:primary||down.has('KeyF')||once.has('KeyF'),reload:once.has('KeyR'),
-      interact:once.has('KeyE'),secondary:once.has('KeyC'),dodge:once.has('Space'),skill:once.has('KeyQ')
+      interact:once.has('KeyE'),secondary:once.has('KeyC'),tacticalCycle:once.has('KeyV'),
+      tacticalPlace:once.has('KeyF'),dodge:once.has('Space'),skill:once.has('KeyQ')
     }
   }
   return {locked,lock,leave,read,consume:()=>once.clear(),start(){

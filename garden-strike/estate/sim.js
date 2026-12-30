@@ -15,6 +15,16 @@ const SUN_SEED_HP=90
 const VINE_RADIUS=4.6
 const VINE_DURATION=4.6
 const VINE_COOLDOWN=0
+const TACTICAL_MODES=['weapon','mine','wall']
+const MINE_RANGE=10
+const MINE_ARM_TIME=1
+const MINE_RADIUS=3.2
+const MINE_DAMAGE=180
+const MINE_MAX_CHARGES=2
+const MINE_RECHARGE=12
+const NUT_WALL_HP=450
+const NUT_WALL_DURATION=25
+const NUT_WALL_COOLDOWN=16
 const kinds={
   walker:{hp:66,radius:.56,height:2.35,speed:2.65,damage:9,xp:1},
   runner:{hp:44,radius:.5,height:2.16,speed:6.9,damage:11,xp:1},
@@ -54,6 +64,8 @@ export function createRun(plant='pea'){
     nextSpawn:5,pack:0,mobs:[],shots:[],hazards:[],events:[],
     sunSeeds,sunSeed:sunSeeds[0],seedTarget:sunSeeds[0],seedling:null,seedlingProgress:3,seedlingHit:0,
     vineAnchors:[],vineAnchor:null,vineNet:null,vineCharges:2,vineCooldown:0,vineReady:true,
+    tacticalMode:'weapon',mineCharges:MINE_MAX_CHARGES,mineMaxCharges:MINE_MAX_CHARGES,
+    mineRecharge:0,nutWallCooldown:0,potatoMines:[],nutWalls:[],
     items:[{...PURIFIER,kind:'purifier',used:false},{...MAZE_CHEST,kind:'chest',used:false},
       {...SUPPLY,kind:'supply',used:false},{x:-8,z:11,kind:'health',used:false}]
   }
@@ -89,6 +101,108 @@ export function deployVine(r,at={x:r.x,z:r.z}){
     emit(r,'vine',{x,z,radius:anchor.radius,duration:anchor.duration,closed:false})
   }
   return true
+}
+
+// V cycles the current tactical slot. Weapon keeps the existing fire controls,
+// while mine and wall reserve the primary click for a ground placement command.
+export function cycleTactical(r){
+  const index=TACTICAL_MODES.indexOf(r.tacticalMode)
+  r.tacticalMode=TACTICAL_MODES[(index<0?0:index+1)%TACTICAL_MODES.length]
+  emit(r,'tactical-mode',{mode:r.tacticalMode})
+  return r.tacticalMode
+}
+
+function validTacticalPoint(r,at,range,minRange=2.2){
+  const x=Number(at?.x),z=Number(at?.z)
+  const distance=Number.isFinite(x)&&Number.isFinite(z)?dist(r,{x,z}):Infinity
+  if(!Number.isFinite(x)||!Number.isFinite(z)||distance<minRange||distance>range||!walkable(x,z,.7))return null
+  return {x,z,y:heightAt(x,z)}
+}
+
+function spawnNutWall(r,at,source='manual'){
+  const wall={id:++r.id,kind:'nut-wall',x:at.x,y:at.y,z:at.z,
+    hp:NUT_WALL_HP,max:NUT_WALL_HP,remaining:NUT_WALL_DURATION,
+    duration:NUT_WALL_DURATION,hit:0,source,angle:r.yaw,destroyed:false}
+  r.nutWalls.push(wall)
+  emit(r,'nut-wall',{x:wall.x,y:wall.y+1.2,z:wall.z,hp:wall.hp,max:wall.max,source})
+  return wall
+}
+
+export function deployTactical(r,kind=r.tacticalMode,at={x:r.x,z:r.z}){
+  if(r.status!=='playing'||!TACTICAL_MODES.includes(kind)||kind==='weapon')return false
+  const point=validTacticalPoint(r,at,MINE_RANGE,kind==='wall'?3.4:2.2)
+  if(!point)return false
+  if(kind==='mine'){
+    if(r.mineCharges<=0)return false
+    const mine={id:++r.id,kind:'potato-mine',x:point.x,y:point.y,z:point.z,
+      radius:MINE_RADIUS,arm:MINE_ARM_TIME,remaining:MINE_ARM_TIME,
+      active:false,triggered:false,hit:0,damage:MINE_DAMAGE}
+    r.potatoMines.push(mine)
+    r.mineCharges--
+    if(r.mineCharges<MINE_MAX_CHARGES&&r.mineRecharge<=0)r.mineRecharge=MINE_RECHARGE
+    emit(r,'mine-place',{x:mine.x,y:mine.y+.24,z:mine.z,arm:mine.arm,radius:mine.radius,charges:r.mineCharges})
+    return true
+  }
+  if(r.nutWallCooldown>0||r.nutWalls.some(w=>w.hp>0&&!w.destroyed))return false
+  spawnNutWall(r,point,'manual')
+  r.nutWallCooldown=NUT_WALL_COOLDOWN
+  return true
+}
+
+function damageNutWall(r,wall,amount,source){
+  if(!wall||wall.hp<=0||r.status!=='playing')return
+  wall.hp=Math.max(0,wall.hp-amount)
+  wall.hit=.22
+  emit(r,'nut-wall-hit',{x:wall.x,y:wall.y+1.2,z:wall.z,amount,source:source?.type,hp:wall.hp,max:wall.max})
+  if(wall.hp>0)return
+  wall.destroyed=true
+  wall.remaining=0
+  emit(r,'nut-wall-break',{x:wall.x,y:wall.y+1.2,z:wall.z})
+}
+
+function updateTactical(r,dt){
+  r.nutWallCooldown=Math.max(0,r.nutWallCooldown-dt)
+  if(r.mineCharges<MINE_MAX_CHARGES){
+    r.mineRecharge=Math.max(0,r.mineRecharge-dt)
+    if(r.mineRecharge<=0){
+      r.mineCharges++
+      if(r.mineCharges<MINE_MAX_CHARGES)r.mineRecharge=MINE_RECHARGE
+      emit(r,'mine-recharge',{charges:r.mineCharges,max:MINE_MAX_CHARGES})
+    }
+  }else r.mineRecharge=0
+  for(const mine of r.potatoMines){
+    if(mine.triggered)continue
+    if(!mine.active){
+      mine.arm=Math.max(0,mine.arm-dt)
+      mine.remaining=mine.arm
+      if(mine.arm<=0){
+        mine.active=true
+        emit(r,'mine-armed',{x:mine.x,y:mine.y+.24,z:mine.z,radius:mine.radius})
+      }
+      continue
+    }
+    const target=r.mobs.find(m=>m.hp&&dist(m,mine)<=mine.radius+m.radius)
+    if(!target)continue
+    mine.triggered=true
+    mine.active=false
+    mine.remaining=0
+    emit(r,'mine-trigger',{x:mine.x,y:mine.y+.24,z:mine.z,radius:mine.radius})
+    explode(r,mine,mine.radius,mine.damage)
+    // The combined “土豆坚果堡垒” leaves a temporary cover after the blast.
+    if(!r.nutWalls.some(w=>w.hp>0&&!w.destroyed))spawnNutWall(r,mine,'mine')
+  }
+  for(const wall of r.nutWalls){
+    if(wall.hp<=0||wall.destroyed)continue
+    wall.remaining=Math.max(0,wall.remaining-dt)
+    wall.hit=Math.max(0,wall.hit-dt)
+    if(wall.remaining<=0){
+      wall.destroyed=true
+      wall.hp=0
+      emit(r,'nut-wall-expire',{x:wall.x,y:wall.y+1.2,z:wall.z})
+    }
+  }
+  r.potatoMines=r.potatoMines.filter(m=>!m.triggered)
+  r.nutWalls=r.nutWalls.filter(w=>!w.destroyed)
 }
 
 function distanceToVine(m,anchors){
@@ -175,6 +289,14 @@ function chooseSeed(r,m,playerDistance){
   if(!seed)return null
   const distance=dist(m,seed)
   return distance<playerDistance-4||distance<2.6?seed:null
+}
+
+function chooseNutWall(r,m,playerDistance){
+  const wall=r.nutWalls.filter(w=>w.hp>0&&!w.destroyed)
+    .sort((a,b)=>dist(m,a)-dist(m,b))[0]
+  if(!wall)return null
+  const distance=dist(m,wall)
+  return distance<playerDistance-2||distance<3.1?wall:null
 }
 
 function offer(r){
@@ -500,11 +622,24 @@ function updateMob(r,m,dt){
   const d=dist(m,r)
   const boss=m.type==='boss'
   const seed=chooseSeed(r,m,d)
-  const target=seed||r
-  const targetDistance=seed?dist(m,seed):d
-  const targetPoint=seed?{x:seed.x,y:heightAt(seed.x,seed.z)+1,z:seed.z}:point(r,1.3)
+  const wall=chooseNutWall(r,m,d)
+  const wallDistance=wall?dist(m,wall):Infinity
+  const seedDistance=seed?dist(m,seed):Infinity
+  const wallTarget=!!wall&&(!seed||wallDistance<=seedDistance+1.2)
+  const target=wallTarget?wall:seed||r
+  const targetDistance=wallTarget?wallDistance:seed?seedDistance:d
+  const targetPoint=wallTarget
+    ?{x:wall.x,y:wall.y+1.2,z:wall.z}
+    :seed?{x:seed.x,y:heightAt(seed.x,seed.z)+1,z:seed.z}:point(r,1.3)
   const inSight=targetDistance<32&&clearLine(point(m,1.3),targetPoint)
-  if(seed){
+  if(wallTarget){
+    m.target='nut-wall'
+    const reach=m.radius+1.05
+    if(targetDistance<reach&&!m.attack){
+      damageNutWall(r,wall,m.damage,m)
+      m.attack=1.45
+    }
+  }else if(seed){
     m.target='seed'
     const reach=m.radius+1.05
     if(targetDistance<reach&&!m.attack){
@@ -532,12 +667,12 @@ function updateMob(r,m,dt){
     if(planCharge(r,m,d))return
   }
   const reach=m.radius+1.05
-  if(!seed&&inSight&&d<reach&&!m.attack&&Math.abs(r.y-m.y)<1.4){
+  if(!wallTarget&&!seed&&inSight&&d<reach&&!m.attack&&Math.abs(r.y-m.y)<1.4){
     hurt(r,m,boss?15:m.damage)
     m.attack=1.45
   }
   if(!m.direction||r.time>=m.pathAt){
-    m.direction=seed?seek(m,seed):boss?seekMower(m,r):seek(m,r)
+    m.direction=wallTarget?seek(m,wall):seed?seek(m,seed):boss?seekMower(m,r):seek(m,r)
     m.pathAt=r.time+.14
   }
   const {x,z}=m.direction
@@ -721,10 +856,16 @@ export function tick(r,input={},dt=1/60){
     const aim=input.aimPoint??{x:r.x+Math.sin(r.yaw)*10,z:r.z-Math.cos(r.yaw)*10}
     deployVine(r,aim)
   }
+  if(input.tacticalCycle)cycleTactical(r)
+  if(input.tacticalPlace){
+    const aim=input.aimPoint??{x:r.x+Math.sin(r.yaw)*10,z:r.z-Math.cos(r.yaw)*10}
+    deployTactical(r,r.tacticalMode,aim)
+  }
+  updateTactical(r,dt)
   updateVine(r,dt)
   interact(r,input.interact)
   director(r,dt)
-  weapon(r,input,dt)
+  weapon(r,r.tacticalMode==='weapon'?input:{...input,fire:false},dt)
   r.shots=r.shots.filter(s=>fly(r,s,dt))
   r.hazards=r.hazards.filter(h=>updateHazard(r,h,dt))
   for(const m of r.mobs){

@@ -74,6 +74,31 @@ export function itemModel(kind){
     piece(g,new T.SphereGeometry(1,12,8),0xa8e83a,-.22,.84,0,.42,.25,.16)
     piece(g,new T.SphereGeometry(1,12,8),0x73c52c,.22,.98,0,.42,.25,.16)
     piece(g,new T.SphereGeometry(1,12,8),0xffe65a,0,1.22,.02,.2,.2,.2,true)
+  }else if(kind==='potatoMine'){
+    const body=piece(g,new T.SphereGeometry(1,18,12),0xc1843e,0,.56,0,.78,.55,.78)
+    body.scale.y=.72
+    for(const side of [-1,1]){
+      piece(g,new T.SphereGeometry(1,10,7),0x4a9d25,side*.38,.71,.02,.24,.12,.42)
+        .rotation.z=side*.45
+    }
+    const beacon=piece(g,cylinder,0xff3b22,0,1.14,0,.16,.18,.16,true)
+    beacon.rotation.x=Math.PI/2
+    g.userData.beacon=beacon
+    g.userData.body=body
+  }else if(kind==='nutWall'){
+    const shell=piece(g,new T.SphereGeometry(1,22,14),0xc78a3d,0,1.18,0,2.15,1.35,.48)
+    shell.scale.y=.9
+    const ridge=piece(g,new T.TorusGeometry(1.55,.08,6,18,Math.PI),0x8a5428,0,1.18,-.49,1,1,1)
+    ridge.rotation.x=Math.PI/2
+    for(const side of [-1,1]){
+      piece(g,new T.SphereGeometry(1,12,8),0x3e8d24,side*1.15,.28,.12,.65,.25,.3)
+        .rotation.z=side*.35
+    }
+    const eye=piece(g,new T.SphereGeometry(1,10,8),0x23190e,-.58,1.5,-.52,.16,.2,.08)
+    piece(g,new T.SphereGeometry(1,10,8),0x23190e,.58,1.5,-.52,.16,.2,.08)
+    g.userData.shell=shell
+    g.userData.ridge=ridge
+    g.userData.eye=eye
   }else{
     const color=kind==='chest'?0xbc4e18:0x2d8368
     block(color,0,.51,0,1.71,.99,1.03)

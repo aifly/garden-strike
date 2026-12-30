@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createRun, tick, pick, spawn, deployVine} from '../garden-strike/estate/sim.js'
+import {createRun, tick, pick, spawn, deployVine, cycleTactical, deployTactical} from '../garden-strike/estate/sim.js'
 import {CABIN, GLASS, PURIFIER, clearLine, seek, walkable} from '../garden-strike/estate/map.js'
 
 const dt = 1/60
@@ -427,4 +427,54 @@ test('vine catcher places two anchors and controls nearby zombies for 4.6 second
   assert.equal(r.vineAnchors.length,0)
   assert.equal(trapped.vine,0)
   assert.ok(normal.z<39)
+})
+
+test('tactical slot cycles weapon, potato mine and nut wall without firing the main weapon',()=>{
+  const r=empty()
+  const ammo=r.ammo
+  assert.equal(r.tacticalMode,'weapon')
+  assert.equal(cycleTactical(r),'mine')
+  tick(r,{fire:true,aimPoint:{x:r.x,y:r.y+1,z:r.z-5}})
+  assert.equal(r.ammo,ammo)
+  assert.equal(cycleTactical(r),'wall')
+  assert.equal(cycleTactical(r),'weapon')
+})
+
+test('potato mine arms, explodes on contact and grows a temporary nut wall',()=>{
+  const r=empty()
+  const at={x:0,z:34}
+  assert.equal(deployTactical(r,'mine',at),true)
+  assert.equal(r.mineCharges,1)
+  advance(r,.9)
+  assert.equal(r.potatoMines.length,1)
+  assert.equal(r.potatoMines[0].active,false)
+  advance(r,.2)
+  assert.equal(r.potatoMines[0].active,true)
+  const m=spawn(r,'walker',at.x,at.z)
+  tick(r)
+  assert.equal(m.hp,0)
+  assert.equal(r.potatoMines.length,0)
+  assert.equal(r.nutWalls.length,1)
+  assert.ok(r.events.some(e=>e.type==='mine-trigger'))
+  assert.ok(r.events.some(e=>e.type==='nut-wall'))
+})
+
+test('nearby zombies target and damage the nut wall before the player',()=>{
+  const r=empty()
+  const at={x:0,z:35}
+  assert.equal(deployTactical(r,'wall',at),true)
+  const m=spawn(r,'walker',0,37)
+  const hp=r.nutWalls[0].hp
+  advance(r,1.5)
+  assert.equal(m.target,'nut-wall')
+  assert.ok(r.nutWalls[0].hp<hp)
+  assert.equal(r.hp,100)
+})
+
+test('tactical placement rejects a point inside the player footprint',()=>{
+  const r=empty()
+  assert.equal(deployTactical(r,'mine',{x:r.x,z:r.z}),false)
+  assert.equal(deployTactical(r,'wall',{x:r.x,z:r.z+2}),false)
+  assert.equal(r.mineCharges,2)
+  assert.equal(r.nutWalls.length,0)
 })

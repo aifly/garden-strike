@@ -92,7 +92,7 @@
           <button data-plant="vine" class="plant panel" aria-pressed="false"><img src="../assets/vine.svg" alt=""><span>藤蔓捕手<small>设网聚敌 · 试用演示</small><small>二期答题后解锁正式权限</small></span></button>
         </div>
         <button class="gold" id="start"><svg><use href="#play"/></svg><span>开始出击</span></button>
-        <p class="basics" id="basics"><span><kbd>WASD</kbd> 移动</span><span><kbd>左键</kbd> 射击</span><span><kbd>右键</kbd> 瞄准</span><span><kbd>C</kbd> 藤蔓设网</span><span><kbd>M</kbd> 地图</span></p>
+        <p class="basics" id="basics"><span><kbd>WASD</kbd> 移动</span><span><kbd>左键</kbd> 射击 / 部署</span><span><kbd>右键</kbd> 瞄准</span><span><kbd>V</kbd> 战术槽</span><span><kbd>C</kbd> 藤蔓设网</span><span><kbd>M</kbd> 地图</span></p>
       </div>
     </div>
     <aside id="tools">
@@ -129,6 +129,7 @@
       <div class="dodge disc" id="dodge">
         <svg><use href="#dash-leaf"/></svg><b class="num" id="cooldown"></b><div class="key num">Space</div>
       </div>
+      <div class="tactical-action panel" id="tacticalAction"><kbd>V</kbd><span id="tacticalLabel">战术槽</span><b class="num" id="tacticalCount"></b></div>
       <div class="vine-action panel" id="vineAction"><kbd>C</kbd><span>设网聚敌</span></div>
       <div class="ammo panel" id="ammo">
         <svg id="peaAmmo"><use href="#ammo-seeds"/></svg><img class="cabbageIcon" src="../assets/cabbage.svg" alt="" hidden>
