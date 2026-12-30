@@ -1,0 +1,325 @@
+import {survey} from './survey.js'
+import * as T from '../vendor/three.module.js'
+import {buildPlant} from '../plants.js'
+import {buildEnemy,buildBoss} from '../enemies.js'
+import {createEstate} from './world.js'
+import {poseCamera,aimPoint} from './camera.js'
+import {heightAt,clearLine} from './map.js'
+import {paint,warningMap,itemModel,projectile,decal} from './props.js?v=3'
+import {cabbageTarget} from './sim.js?v=3'
+
+const {sin,cos,PI}=Math
+const v=new T.Vector3()
+
+function buildVineHero(){
+  const model=buildPlant('pea')
+  model.name='藤蔓捕手'
+  const material=new T.MeshPhongMaterial({color:0x6eb51c,emissive:0x203b05,shininess:34})
+  for(const side of [-1,1]){
+    const curve=new T.CatmullRomCurve3([
+      new T.Vector3(side*.22,.2,.18),
+      new T.Vector3(side*.72,.34,.14),
+      new T.Vector3(side*1.05,.1,-.02),
+      new T.Vector3(side*.78,-.12,-.26),
+      new T.Vector3(side*1.28,.02,-.38)
+    ])
+    const tendril=new T.Mesh(new T.TubeGeometry(curve,14,.052,6),material)
+    tendril.name='vine tendril'
+    model.add(tendril)
+  }
+  return model
+}
+
+export function createView(canvas,overlay){
+  const renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:true,powerPreference:'high-performance'})
+  const c=overlay.getContext('2d'),camera=new T.PerspectiveCamera(54,16/9,.075,260)
+  const scene=new T.Scene(),garden=createEstate(scene)
+  // Vine uses the pea silhouette until its dedicated art asset is available.
+  const heroes={pea:buildPlant('pea'),cabbage:buildPlant('cabbage'),vine:buildVineHero()}
+  const pools=new Map(),fx=[]
+  const shade=paint(96,c=>{
+    const gradient=c.createRadialGradient(48,48,0,48,48,48)
+    gradient.addColorStop(0,'#142200b5');gradient.addColorStop(.53,'#11240767');gradient.addColorStop(1,'#14300400')
+    c.fillStyle=gradient;c.fillRect(0,0,96,96)
+  })
+  const glow=paint(128,c=>{
+    const gradient=c.createRadialGradient(64,64,0,64,64,64)
+    gradient.addColorStop(0,'#fff');gradient.addColorStop(.22,'#ffffffad');gradient.addColorStop(1,'#fff0')
+    c.fillStyle=gradient;c.fillRect(0,0,128,128)
+  })
+  const warnings={charge:warningMap(true),spore:warningMap(false)}
+  const zone=new T.RingGeometry(.986,1,128)
+  let w=0,h=0,dpi=1,zoom=0,boom=1,bank=0,flash=0,hand=0,lastRun
+  function resize(){
+    w=canvas.clientWidth||window.innerWidth;h=canvas.clientHeight||window.innerHeight
+    dpi=Math.min(window.devicePixelRatio||1,1.7,Math.sqrt(2130000/(w*h)))
+    renderer.setPixelRatio(dpi);renderer.setSize(w,h,false)
+    overlay.width=Math.round(w*dpi);overlay.height=Math.round(h*dpi)
+    c.setTransform(dpi,0,0,dpi,0,0)
+    camera.aspect=w/h;camera.updateProjectionMatrix()
+  }
+  function take(key,make,x,y,z){
+    if(!pools.has(key))pools.set(key,{arr:[],count:0})
+    const p=pools.get(key)
+    if(!p.arr[p.count]){
+      const m=make();p.arr.push(m);scene.add(m)
+    }
+    const node=p.arr[p.count++]
+    node.visible=true
+    node.position.set(x,y,z)
+    return node
+  }
+  function shadow(o,sx,sz){
+    const m=take('shadow',()=>decal(shade),o.x,o.y+.04,o.z)
+    m.scale.set(sx,sz,1)
+    m.rotation.x=-PI/2+Math.atan((heightAt(o.x,o.z-.16)-heightAt(o.x,o.z+.16))/.32)
+  }
+  function halo(x,y,z,size,color){
+    const m=take('glow'+color,()=>new T.Sprite(new T.SpriteMaterial({
+      map:glow,color,blending:T.AdditiveBlending,depthWrite:false,opacity:.84})),x,y,z)
+    m.scale.set(size,size,1)
+  }
+  function enemy(m,t){
+    const boss=m.type==='boss'
+    const model=take(m.type,boss?buildBoss:()=>buildEnemy(m.type),m.x,m.y,m.z)
+    model.scale.setScalar(1)
+    model.userData.animate(boss?t:t+m.id,m.phase)
+    const swing=(m.attack>1.05?sin((1.45-m.attack)*7.85)*.27:0)
+    model.rotation.set(swing+(m.rush?.19:0),PI-m.yaw,m.stun?.22*sin(t*18):m.hit*1.4,'YXZ')
+    if(!boss){
+      const mat=model.children[0].getObjectByName('body').material
+      mat.emissive.setHex(m.hit?0xffd179:m.burn?0xff5521:m.ice?0x3ac7ff:0)
+      mat.emissiveIntensity=m.hit?m.hit*5:.29
+    }
+    shadow(m,boss?10.5:4.2*m.radius,boss?9:3.3*m.radius)
+  }
+  function gardenItems(r){
+    for(const itm of r.items){
+      if(itm.used && itm.kind!=='purifier')continue
+      const y=heightAt(itm.x,itm.z)
+      const health=itm.kind==='health', crystal=itm.kind==='purifier', seedling=itm.kind==='seedling'
+      const m=take(itm.kind,()=>itemModel(itm.kind),itm.x,y+(health?.96+.1*sin(r.time*3):seedling?.12+.08*sin(r.time*3):0),itm.z)
+      if(crystal){
+        const gem=m.userData.crystal
+        gem.rotation.y=r.time
+        gem.position.y=2.25+.15*sin(r.time*3)
+        halo(itm.x,y+2.25,itm.z,3.15,itm.used?0xa6ff46:0x34fdda)
+      }else if(health)m.rotation.y=r.time
+      else if(seedling){
+        m.rotation.y=r.time*.45
+        halo(itm.x,y+1.28,itm.z,1.9,itm.hit>0?0xfff06a:0xffd84b)
+      }else halo(itm.x,y+1.32,itm.z,1.9,0xffb412)
+      shadow({x:itm.x,y,z:itm.z},2.9,2.3)
+    }
+    if(r.objective?.radius){
+      const {x,z,radius}=r.objective
+      const ring=take('defense',()=>new T.Mesh(zone,new T.MeshBasicMaterial({
+        color:0x7affd0,transparent:true,opacity:.82,side:T.DoubleSide,depthWrite:false
+      })),x,.09,z)
+      ring.rotation.x=-PI/2
+      ring.scale.setScalar(radius)
+    }
+  }
+  function vinePreview(r){
+    const anchors=Array.isArray(r.vineAnchors)?r.vineAnchors:[]
+    if(anchors.length<2)return
+    const points=anchors.slice(0,2).map(a=>new T.Vector3(a.x,a.y??heightAt(a.x,a.z)+.25,a.z))
+    const line=take('vineAnchors',()=>new T.Line(new T.BufferGeometry(),new T.LineBasicMaterial({color:0xc8ff43,transparent:true,opacity:.95})),0,0,0)
+    line.geometry.setFromPoints(points)
+    line.geometry.computeBoundingSphere()
+    if(r.vineNet){
+      const net=take('vineNet',()=>new T.Mesh(new T.PlaneGeometry(1,1,1,1),new T.MeshBasicMaterial({color:0x9dff42,transparent:true,opacity:.24,side:T.DoubleSide,depthWrite:false})),0,0,0)
+      const a=points[0],b=points[1],mid=a.clone().add(b).multiplyScalar(.5)
+      net.position.copy(mid).setY(mid.y+.05)
+      net.scale.set(a.distanceTo(b),1,1)
+      net.rotation.set(-PI/2,Math.atan2(b.z-a.z,b.x-a.x),0)
+    }
+  }
+  function seedlingTarget(r){
+    const o=(r.objective?.kind==='seedling'?r.objective:r.seedling)
+    if(!o || !Number.isFinite(o.x) || !Number.isFinite(o.z))return
+    const y=heightAt(o.x,o.z)
+    const model=take('seedlingTarget',()=>itemModel('seedling'),o.x,y,o.z)
+    model.rotation.y=r.time*.5
+    if(r.targetHit||o.hit)halo(o.x,y+1.05,o.z,2.5,0xfff06a)
+    shadow({x:o.x,y,z:o.z},1.8,1.5)
+  }
+  function hazard(a,t){
+    const charge=a.kind==='charge'
+    const dx=a.tx-a.x,dz=a.tz-a.z
+    const length=charge?Math.hypot(dx,dz):a.width
+    const y=heightAt(a.x,a.z), end=heightAt(a.tx,a.tz)
+    const m=take(a.kind+'zone',()=>decal(warnings[a.kind]),a.x+dx/2,(y+end)/2+.12,a.z+dz/2)
+    m.rotation.set(-PI/2-Math.atan2(end-y,length),charge?Math.atan2(dx,dz):0,0,'YXZ')
+    m.scale.set(a.width,Math.hypot(length,end-y),1)
+    m.material.opacity=a.delay<=0?.72:.85+.15*sin(t*18)
+  }
+  function project(x,y,z){
+    v.set(x,y,z).project(camera)
+    if(Math.abs(v.z)>1||Math.abs(v.x)>1.25||Math.abs(v.y)>1.2)return null
+    return [(1+v.x)*w/2,(1-v.y)*h/2]
+  }
+  function dot(x,y,r,color){
+    c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,PI*2);c.fill()
+  }
+  function stroke(from,to,color,width){
+    c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.moveTo(...from);c.lineTo(...to);c.stroke()
+  }
+  function caption(pt,text,color,size){
+    c.font='900 '+size+'px system-ui,sans-serif'
+    c.textAlign='center';c.textBaseline='middle';c.lineJoin='round'
+    c.strokeStyle='#152613c9';c.lineWidth=4;c.strokeText(text,...pt)
+    c.fillStyle=color;c.fillText(text,...pt)
+  }
+  function marker(r){
+    const o=r.objective
+    if(!o)return
+    const distance=Math.hypot(o.x-r.x,o.z-r.z)
+    if(distance<3||r.wave===3&&distance<o.radius)return
+    const y=heightAt(o.x,o.z)+(r.wave===5?7:3.8)
+    const p=project(o.x,y,o.z)
+    if(!p || p[1]<.15*h)return
+    const tint=r.wave===5?'#ffb789':'#86fff0'
+    caption([p[0],p[1]-18],o.label+' '+Math.round(distance)+'m',tint,Math.max(13,h*.021))
+    const size=7+1.5*sin(r.time*5)
+    c.fillStyle=tint;c.beginPath()
+    c.moveTo(p[0]-size,p[1]);c.lineTo(p[0]+size,p[1]);c.lineTo(p[0],p[1]+size);c.fill()
+  }
+  function forecast(r,control){
+    const {from,to,peak,radius}=cabbageTarget(r,control)
+    let landing=from
+    for(let i=1;i<=36;i++){
+      const t=i/36
+      const p={x:from.x+(to.x-from.x)*t,z:from.z+(to.z-from.z)*t,
+        y:from.y+(to.y-from.y)*t+peak*4*t*(1-t)}
+      if(!clearLine(landing,p))break
+      landing=p
+      const px=project(p.x,p.y,p.z)
+      if(px && i%2)dot(...px,2.4,'#fff5ae')
+    }
+    const ring=take('aimRing',()=>new T.Mesh(new T.RingGeometry(.964,1,80),
+      new T.MeshBasicMaterial({color:0xffdf49,side:T.DoubleSide,transparent:true,
+        opacity:.89,depthWrite:false})),landing.x,heightAt(landing.x,landing.z)+.135,landing.z)
+    ring.rotation.x=-PI/2
+    ring.scale.setScalar(radius)
+  }
+  function effects(r,muzzle,dt){
+    if(flash>0&&boom>.54){
+      const a=project(muzzle.x,muzzle.y,muzzle.z)
+      if(a){
+        const rad=Math.min(h*.055,h*flash*.73)
+        for(let i=0;i<10;i++){
+          const f=i*.628+r.time,l=rad*(i%2?.46:1)
+          stroke(a,[a[0]+cos(f)*l,a[1]+sin(f)*l],'#ffffa3',2)
+        }
+        dot(...a,rad*.3,'#ffffec')
+      }
+    }
+    for(let i=fx.length-1;i>=0;i--){
+      const f=fx[i],q=f.age/f.life
+      f.age+=dt
+      if(q>=1){fx.splice(i,1);continue}
+      const kill=f.type==='kill', impact=f.type==='hit'
+      const y=f.y+(kill?1:0)
+      const pt=project(f.x,y,f.z)
+      if(!pt)continue
+      const [x,py]=pt,d=camera.position.distanceTo(v.set(f.x,y,f.z))
+      const scale=Math.min(h*.26,h/(d+.5))
+      const rad=(impact?.57:kill?1.65:f.radius)*scale*Math.sqrt(q)
+      const color=kill?'#ffd44b':impact?'#f1ff82':'#ffca49'
+      c.globalAlpha=1-q*q
+      if(!impact&&!kill){
+        c.strokeStyle='#fff4a1';c.lineWidth=5*(1-q)
+        c.beginPath();c.ellipse(x,py,rad,.28*rad,0,0,2*PI);c.stroke()
+      }
+      for(let j=0;j<(impact?9:24);j++){
+        const a=j*2.4+f.seed,len=rad*(.4+j%7*.1)
+        const px=x+cos(a)*len, yy=py+sin(a)*len*.69-q*(1-q)*scale*1.8
+        if(j%2)dot(px,yy,(1-q)*3.5,color)
+        else stroke([px,yy],[px+cos(a)*7,yy+sin(a)*7],j%4?'#fffde8':'#c2fc37',2)
+      }
+      if(impact){
+        caption([x+18,py-26-q*35],String(f.damage),f.headshot?'#ffdf43':'#fffefa',f.headshot?21:16)
+      }
+      c.globalAlpha=1
+    }
+    marker(r)
+  }
+  function event(e){
+    if(e.type==='fire'){flash=.094;hand++}
+    if(['blast','hit','kill'].includes(e.type)){
+      fx.push({...e,age:0,life:e.type==='kill'?.55:.38,seed:Math.random()*PI})
+    }
+  }
+  function prepare(r,control,dt){
+    if(lastRun!==r){lastRun=r;fx.length=0;boom=1;bank=flash=zoom=hand=0}
+    zoom+=(Number(control.aim)-zoom)*(1-Math.exp(-dt*16))
+    boom=poseCamera(camera,r,control.yaw,control.pitch,zoom,Math.min(1,boom+dt*3.7))
+    return aimPoint(camera,r)
+  }
+  function draw(r,control,dt){
+    garden.update(r.time)
+    const t=r.time
+    poseCamera(camera,r,control.yaw,control.pitch,zoom,boom)
+    for(const p of pools.values())p.count=0
+    c.clearRect(0,0,w,h)
+    gardenItems(r)
+    vinePreview(r)
+    if(control.aim && control.aimPoint && r.plant==='cabbage' && !r.reload)forecast(r,control)
+    for(const m of r.mobs)enemy(m,t)
+    for(const a of r.hazards)hazard(a,t)
+    const hero=take('hero'+r.plant,()=>heroes[r.plant],r.x,r.y+1.3+.046*sin(t*6),r.z)
+    const lean=control.right*.21+(r.dash?.32*Math.sign(control.right):0)
+    bank+=(lean-bank)*Math.min(1,dt*11)
+    hero.rotation.set(control.pitch*.55+(r.sprinting?-.17:.06),-control.yaw-.13,-bank,'YXZ')
+    hero.userData.animate(t,r.level,r.kick)
+    hero.visible=boom>.27 && Math.abs(control.pitch)<1.1
+    const size=.87*Math.pow(boom,.93)
+    hero.scale.set(size*(1-.19*zoom),size,size)
+    shadow(r,4.5,2.25)
+    const guns=hero.userData.muzzles
+    const muzzle=guns[hand%guns.length].getWorldPosition(new T.Vector3())
+    if(flash>.01&&hero.visible)halo(muzzle.x,muzzle.y,muzzle.z,flash*11,0xe9ff72)
+    if(r.shield||r.skill||r.inv){
+      const glow=take('shieldAura',()=>new T.Mesh(new T.SphereGeometry(1,20,14),
+        new T.MeshBasicMaterial({transparent:true,opacity:.13,depthWrite:false})),r.x,r.y+1.28,r.z)
+      glow.material.color.setHex(r.skill?0xffe355:r.inv?0xe8ffad:0x68fff6)
+      glow.rotation.y=-control.yaw
+      glow.scale.set(2.18,1.13,1.25)
+    }
+    for(const s of r.shots){
+      const pea=s.kind==='pea', spore=s.kind==='spore'
+      const blend=spore||!hero.visible?0:Math.max(0,1-s.age/.16)
+      const x=s.x+(muzzle.x-r.x)*blend,z=s.z+(muzzle.z-r.z)*blend,y=s.y+(muzzle.y-r.y-1.44)*blend
+      const orb=take('round'+s.kind,()=>projectile(s.kind),x,y,z)
+      orb.scale.setScalar(pea?.123:spore?.26:1)
+      orb.rotation.x=t*9
+      if(pea||spore)halo(x,y,z,pea?.57:1.2,pea?0xb8ff14:0xff4fff)
+      const a=project(x,y,z)
+      if(!a)continue
+      if(pea){
+        const b=project(x-s.vx*.019,y-s.vy*.019,z-s.vz*.019)
+        if(b)stroke(a,b,'#e7ff7399',2.6)
+      }else{
+        const u=s.age/s.duration
+        for(let q=spore?0:u;q<(spore?u:1);q+=.045){
+          const point=project(s.from.x+(s.to.x-s.from.x)*q,
+            s.from.y+(s.to.y-s.from.y)*q+s.peak*4*q*(1-q),s.from.z+(s.to.z-s.from.z)*q)
+          if(point)dot(...point,2,spore?'#e964ff':'#fff6a8')
+        }
+      }
+    }
+    for(const f of fx)if(f.type==='kill'&&f.mob!=='boss'){
+      const q=f.age/f.life
+      const model=take(f.mob,()=>buildEnemy(f.mob),f.x-sin(f.yaw)*q,f.y+q*(1-q)*3,f.z+cos(f.yaw)*q)
+      model.rotation.set(-q*2,PI-f.yaw,q*.68,'YXZ')
+      model.scale.setScalar(Math.max(.02,1-q*q))
+    }
+    for(const p of pools.values())for(let i=p.count;i<p.arr.length;i++)p.arr[i].visible=false
+    renderer.render(scene,camera)
+    effects(r,muzzle,dt)
+    flash=Math.max(0,flash-dt)
+  }
+  resize()
+  return {ready:garden.ready,resize,prepare,draw,event,map:r=>survey(renderer,scene,c,w,h,r)}
+}

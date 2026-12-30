@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#112d22">
+  <title>植物突击队 · 阳光庄园</title>
+  <link rel="icon" href="../assets/pea.svg">
+  <link rel="preload" as="image" href="../assets/cover.png">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<svg class="defs" width="0" height="0" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <linearGradient id="gilt" x2="0" y2="1">
+      <stop stop-color="#fffdd5"/><stop offset=".15" stop-color="#ffcf5b"/><stop offset=".35" stop-color="#ab5c0d"/>
+      <stop offset=".52" stop-color="#ffe887"/><stop offset=".66" stop-color="#fff6d0"/>
+      <stop offset=".8" stop-color="#ad6209"/><stop offset="1" stop-color="#ffda61"/>
+    </linearGradient>
+    <radialGradient id="enamel" cx=".5" cy="0" r=".95">
+      <stop stop-color="#185928"/><stop offset=".6" stop-color="#0c331b"/><stop offset="1" stop-color="#052312"/>
+    </radialGradient>
+    <linearGradient id="leaf" x2=".2" y2="1">
+      <stop stop-color="#f2ff55"/><stop offset=".42" stop-color="#86d013"/><stop offset=".5" stop-color="#d8fa18"/>
+      <stop offset="1" stop-color="#519600"/>
+    </linearGradient>
+    <radialGradient id="seed" cx=".33" cy=".2" r=".8">
+      <stop stop-color="#ffffbe"/><stop offset=".2" stop-color="#ebff19"/><stop offset=".7" stop-color="#a4db03"/><stop offset="1" stop-color="#68a501"/>
+    </radialGradient>
+    <linearGradient id="tail">
+      <stop stop-color="#cdff13" stop-opacity="0"/><stop offset=".7" stop-color="#dbff00"/><stop offset="1" stop-color="#fff"/>
+    </linearGradient>
+    <path id="frame" d="M29 5 H189 Q197 5 201 14 Q202 17 208 18 C218 21 218 39 208 42 Q202 43 201 46 Q197 55 189 55 H29 Q21 55 17 46 Q16 43 10 42 C0 39 0 21 10 18 Q16 17 17 14 Q21 5 29 5Z"/>
+    <g id="pea">
+      <circle r="13" fill="url(#seed)" stroke="#fffd8d"/>
+      <ellipse rx="3.7" ry="2" cx="-3" cy="-8" fill="#fff" transform="rotate(-12)"/>
+    </g>
+    <g id="pellet">
+      <path fill="url(#tail)" d="M-65 0Q-18 -6 0 -6V6Q-18 6 -65 0Z"/>
+      <use href="#pea" transform="scale(.72)"/>
+    </g>
+  </defs>
+  <symbol id="wave-plate" viewBox="0 0 218 60">
+    <use href="#frame" fill="url(#enamel)" stroke="#412209" stroke-width="8"/>
+    <use href="#frame" fill="none" stroke="url(#gilt)" stroke-width="5.5"/>
+    <use href="#frame" fill="none" stroke="#fff2ac" stroke-width="1.3"/>
+    <path fill="none" stroke="url(#gilt)" stroke-width="2.8" stroke-linecap="round" d="M21 9Q14 4 11 14T14 24T11 20M197 9Q204 4 207 14T204 24T207 20M21 51Q14 56 11 46T14 36T11 40M197 51Q204 56 207 46T204 36T207 40"/>
+  </symbol>
+  <symbol id="wreath" viewBox="0 0 54 36">
+    <path fill="url(#gilt)" d="M51 32Q22 30 4 9Q20 31 51 34M15 19Q3 19 1 5Q12 5 15 19M17 4Q28 13 23 23Q15 17 17 4M6 23Q18 20 25 26Q14 30 6 23M29 14Q39 18 35 28Q26 22 29 14M20 31Q29 25 38 31Q31 37 20 31M40 19Q50 24 46 31Q39 29 40 19"/>
+  </symbol>
+  <symbol id="salvo" viewBox="0 0 106 70">
+    <g transform="rotate(-28 53 35)">
+      <use href="#pellet" x="83" y="24"/><use href="#pellet" x="53" y="41"/>
+      <use href="#pellet" x="93" y="46"/><use href="#pellet" x="74" y="60"/>
+    </g>
+  </symbol>
+  <symbol id="dash-leaf" viewBox="0 0 106 70">
+    <path fill="url(#tail)" d="M1 50 59 20 37 37ZM0 38 60 12 35 27ZM0 64 46 38 28 53Z"/>
+    <path fill="#4a9916" stroke="#bfff1f" d="M37 55Q66 2 102 15Q63 51 37 55Z"/>
+    <path fill="url(#leaf)" stroke="#efff69" stroke-width="1.6" d="M20 59Q45 6 102 15Q75 39 20 59Z"/>
+    <path fill="#fffeb7" d="M11 62Q55 24 102 15Q51 30 11 62M62 28 57 19 68 26M54 35 68 36 58 32"/>
+  </symbol>
+  <symbol id="ammo-seeds" viewBox="0 0 66 48">
+    <use href="#pea" x="33" y="15"/><use href="#pea" transform="translate(17 31) scale(1.1)"/><use href="#pea" x="49" y="31"/>
+  </symbol>
+  <symbol id="alert" viewBox="0 0 40 40">
+    <path fill="#fe4727" stroke="#ffb377" stroke-width="1.5" d="M2 3 20 12 38 3 20 24Z M2 20 20 29 38 20 20 39Z"/>
+  </symbol>
+  <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z" fill="currentColor"/><path d="M16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+  <symbol id="silent" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z" fill="currentColor"/><path d="m16 9 6 6m0-6-6 6"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M2 5q6-2 10 1 4-3 10-1v15q-6-2-10 0-4-2-10 0Zm10 1v14"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="m5 3 15 9-15 9Z"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="m11 5-7 7 7 7M5 12h16"/></symbol>
+</svg>
+<main id="game">
+  <section id="lobby" aria-label="出击准备">
+    <div class="cover"></div>
+    <div class="menu">
+      <h1><img class="logo" src="../assets/title.png" alt="植物突击队 · 末日花园"></h1>
+      <div class="loadout">
+        <div class="estate">
+          <svg class="plate-art"><use href="#wave-plate"/></svg>
+          <svg><use href="#wreath"/></svg>
+          <div>阳光庄园<small>第三人称 · 自由探索</small></div>
+          <svg><use href="#wreath"/></svg>
+        </div>
+        <div class="plant-row" role="group" aria-label="选择植物">
+          <button data-plant="pea" class="plant panel" aria-pressed="true"><img src="../assets/pea.svg" alt=""><span>豌豆飞梭<small>高速连射</small></span></button>
+          <button data-plant="cabbage" class="plant panel" aria-pressed="false"><img src="../assets/cabbage.svg" alt=""><span>卷心菜重炮<small>蓄力轰炸</small></span></button>
+          <button data-plant="vine" class="plant panel" aria-pressed="false"><img src="../assets/vine.svg" alt=""><span>藤蔓捕手<small>设网聚敌 · 试用演示</small><small>二期答题后解锁正式权限</small></span></button>
+        </div>
+        <button class="gold" id="start"><svg><use href="#play"/></svg><span>开始出击</span></button>
+        <p class="basics" id="basics"><span><kbd>WASD</kbd> 移动</span><span><kbd>左键</kbd> 射击</span><span><kbd>右键</kbd> 瞄准</span><span><kbd>C</kbd> 藤蔓设网</span><span><kbd>M</kbd> 地图</span></p>
+      </div>
+    </div>
+    <aside id="tools">
+      <button class="panel square" id="help" aria-label="玩法说明" title="玩法说明"><svg><use href="#book"/></svg></button>
+      <button class="panel square sound" aria-label="关闭音效" title="关闭音效"><svg><use href="#speaker"/></svg></button>
+      <button class="panel square full" title="切换全屏" aria-label="切换全屏"><svg><use href="#expand"/></svg></button>
+    </aside>
+    <a class="legacy" href="../classic/"><svg><use href="#back"/></svg>经典飞行版</a>
+  </section>
+  <section id="field" aria-label="战斗区域" hidden>
+    <canvas id="scene" aria-label="阳光庄园战场"></canvas>
+    <canvas id="effects" aria-hidden="true"></canvas>
+    <div id="hud">
+      <div id="hurt"></div>
+      <div class="vitals">
+        <div class="panel gauges">
+          <div class="stat"><b id="pilot"></b><b class="num" id="hp"></b></div>
+          <div class="meter life"><i id="health"></i></div>
+          <div class="meter stamina"><i id="stamina"></i></div>
+        </div>
+        <div class="disc portrait"><img id="portrait" src="../assets/pea.svg" alt=""></div>
+        <div class="level"><b class="num" id="level"></b><div class="meter"><i id="xp"></i></div><span id="shield"></span></div>
+      </div>
+      <div id="mission">
+        <div class="wave"><svg class="plate-art"><use href="#wave-plate"/></svg><b id="wave"></b></div>
+        <div class="order"><span id="order"></span><div class="meter"><i id="progress"></i></div></div>
+      </div>
+      <div class="disc radar"><canvas id="map" width="360" height="360" aria-label="庄园地图"></canvas></div>
+      <div class="skill disc" id="skill">
+        <div class="ring"></div>
+        <svg id="salvoIcon"><use href="#salvo"/></svg><img class="cabbageIcon" src="../assets/cabbage.svg" alt="" hidden>
+        <div class="key num">Q</div><b class="num" id="energy"></b>
+      </div>
+      <div class="dodge disc" id="dodge">
+        <svg><use href="#dash-leaf"/></svg><b class="num" id="cooldown"></b><div class="key num">Space</div>
+      </div>
+      <div class="vine-action panel" id="vineAction"><kbd>C</kbd><span>设网聚敌</span></div>
+      <div class="ammo panel" id="ammo">
+        <svg id="peaAmmo"><use href="#ammo-seeds"/></svg><img class="cabbageIcon" src="../assets/cabbage.svg" alt="" hidden>
+        <div class="num"><b id="rounds"></b><span id="capacity"></span></div>
+        <div class="key" id="reload"><i></i><span id="reloading"></span></div>
+      </div>
+      <div id="reticle">
+        <svg viewBox="-34 -34 68 68" aria-hidden="true">
+          <g id="cross" stroke="#201d1b" stroke-width="9" stroke-linecap="round">
+            <path id="axes" d="M-25 0h11M14 0h11M0 -25v11M0 14v11"/>
+            <use href="#axes" stroke="currentColor" stroke-width="5"/>
+          </g>
+          <circle r="5.5" fill="currentColor" stroke="#201d1b" stroke-width="2"/>
+          <circle id="charge" r="31" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" fill="none" stroke="#e2ff37" stroke-width="4" transform="rotate(-90)"/>
+          <path id="hit" d="M-19 -19l9 9M19 -19l-9 9M19 19l-9 -9M-19 19l9 -9" stroke-linecap="round" stroke-width="4.4"/>
+        </svg>
+      </div>
+      <svg class="warning left" id="left" hidden><use href="#alert"/></svg>
+      <svg class="warning right" id="right" hidden><use href="#alert"/></svg>
+      <svg class="warning rear" id="rear" hidden><use href="#alert"/></svg>
+      <div id="toast" role="status"></div>
+      <div id="prompt"></div><div id="focus"></div>
+    </div>
+  </section>
+  <dialog id="modal" class="panel" aria-labelledby="headline">
+    <h2 id="headline"></h2>
+    <div id="summary"></div>
+    <div id="actions"></div>
+  </dialog>
+</main>
+<script type="module" src="./main.js?v=3"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" role="img" aria-label="藤蔓捕手">
+  <defs>
+    <linearGradient id="stem" x2="0" y2="1">
+      <stop stop-color="#d8ff55"/><stop offset="1" stop-color="#3b8a17"/>
+    </linearGradient>
+    <linearGradient id="leaf" x2=".8" y2="1">
+      <stop stop-color="#eaff75"/><stop offset=".45" stop-color="#82ce24"/><stop offset="1" stop-color="#26731e"/>
+    </linearGradient>
+  </defs>
+  <path d="M77 103C51 83 44 64 64 49c14-11 24 3 11 14-8 7-23-2-19-16 6-21 43-28 62-12 10 8 8 20-2 20-11 0-10-15 1-25" fill="none" stroke="url(#stem)" stroke-width="7" stroke-linecap="round"/>
+  <path d="M62 62C42 47 24 47 11 57c21 8 37 9 51 5ZM85 48c15-22 32-27 54-22-11 17-28 24-50 25Z" fill="url(#leaf)" stroke="#dfff64" stroke-width="2"/>
+  <path d="M22 55c16 1 28 4 39 8M136 28c-19 3-31 10-47 20" fill="none" stroke="#f3ffae" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="75" cy="99" r="13" fill="#9bd521" stroke="#f0ff72" stroke-width="3"/>
+  <circle cx="75" cy="99" r="4" fill="#fff1a6"/>
+  <path d="M75 86v-11M75 112v5M62 99H51M88 99h11" stroke="#f5ff9b" stroke-width="3" stroke-linecap="round"/>
+</svg>
