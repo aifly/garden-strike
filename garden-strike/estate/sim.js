@@ -51,14 +51,14 @@ export const cards=[
 const maxLevel=cards.length-1
 
 export function createRun(plant='pea'){
-  const capacity=plant==='pea'?30:plant==='vine'?18:8
+  const capacity=plant==='pea'?30:plant==='vine'?18:plant==='chomper'?1:8
   const sunSeeds=SUN_SEED_POINTS.map((p,i)=>({x:p.x,z:p.z,label:'阳光种子 '+(i+1),kind:'seedling',max: SUN_SEED_HP,hp:SUN_SEED_HP,active:false,used:true,destroyed:false,hit:0}))
   const r={
     plant,status:'playing',time:0,seed:19482,id:0,
     ...SPAWN,y:heightAt(SPAWN.x,SPAWN.z),yaw:0,pitch:0,
     hp:100,stamina:100,energy:20,shield:0,inv:0,dodge:0,dash:0,rest:0,
     capacity,ammo:capacity,reloadTime:1.5,reload:0,kick:0,charge:0,
-    cooldown:0,burst:0,firing:false,skill:0,
+    cooldown:0,burst:0,firing:false,skill:0,chomperCooldown:0,
     level:1,xp:0,nextXp:5,kills:0,score:0,buffs:{},choices:[],
     wave:1,waveTime:0,progress:0,mission:'清剿草坪',objective:null,prompt:'',
     nextSpawn:5,pack:0,mobs:[],shots:[],hazards:[],events:[],
@@ -458,6 +458,7 @@ function reload(r){
 }
 
 function weapon(r,i,dt){
+  if(r.plant==='chomper')return chomperWeapon(r,i,dt)
   const pea=r.plant==='pea'||r.plant==='vine'
   if(r.reload){
     r.reload=Math.max(0,r.reload-dt)
@@ -508,6 +509,49 @@ function weapon(r,i,dt){
   }
   emit(r,'fire',{...from,tx:to.x,ty:to.y,tz:to.z,cab:!pea})
   if(!r.ammo)reload(r)
+}
+
+// The chomper is a close-range plant. Its primary attack is a 55 degree bite
+// cone with a short recovery window, so aiming and movement remain meaningful
+// instead of turning it into another ranged weapon.
+function chomperTargets(r,range=4.6,halfAngle=Math.PI*55/360){
+  const fx=Math.sin(r.yaw),fz=-Math.cos(r.yaw)
+  const origin=point(r,1.1)
+  return r.mobs.filter(m=>{
+    if(!m.hp||dist(r,m)>range+m.radius)return false
+    const dx=m.x-r.x,dz=m.z-r.z,d=Math.hypot(dx,dz)||1
+    if((dx*fx+dz*fz)/d<Math.cos(halfAngle))return false
+    return clearLine(origin,point(m,Math.min(1.25,m.height*.62)))
+  }).sort((a,b)=>dist(r,a)-dist(r,b))
+}
+
+function chomperWeapon(r,i,dt){
+  r.chomperCooldown=Math.max(0,r.chomperCooldown-dt)
+  r.firing=!!i.fire
+  r.cooldown=r.chomperCooldown
+  const cast=i.skill&&r.energy>=100
+  if(cast){
+    r.skill=5
+    r.energy=0
+    r.inv=Math.max(r.inv,.85)
+    r.kick=1
+    const targets=chomperTargets(r,5.2,Math.PI*62/360)
+    for(const m of targets.slice(0,4))strike(r,m,190*(r.buffs.power?1.25:1),m.y+1)
+    const lead=targets[0]||{x:r.x+Math.sin(r.yaw)*4.4,y:r.y+1.1,z:r.z-Math.cos(r.yaw)*4.4}
+    emit(r,'skill',{text:'大嘴花狂咬',x:lead.x,y:lead.y,z:lead.z,bite:true})
+  }
+  if(!i.fire||r.chomperCooldown>1e-8)return
+  const target=chomperTargets(r)[0]
+  r.kick=1
+  r.chomperCooldown=.95/(r.buffs.haste?1.25:1)/(r.skill?1.55:1)
+  r.cooldown=r.chomperCooldown
+  if(target){
+    const damageAmount=78*(r.buffs.power?1.25:1)*(r.skill?1.4:1)
+    strike(r,target,damageAmount,target.y+Math.min(1.35,target.height*.62))
+    emit(r,'fire',{x:r.x,y:r.y+1.1,z:r.z,tx:target.x,ty:target.y+1,tz:target.z,cab:false,bite:true})
+  }else{
+    emit(r,'fire',{x:r.x,y:r.y+1.1,z:r.z,tx:r.x+Math.sin(r.yaw)*4.4,ty:r.y+1,tz:r.z-Math.cos(r.yaw)*4.4,cab:false,bite:true})
+  }
 }
 
 function peaFlight(r,s,dt){

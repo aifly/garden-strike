@@ -19,6 +19,8 @@ test('the default garden-strike entry opens the free-roam estate and keeps class
 
 test('the estate lobby exposes the vine catcher trial and its secondary action HUD',()=>{
   const html=readFileSync(new URL('index.html',dir),'utf8')
+  assert.match(html,/data-plant="chomper"/)
+  assert.ok(existsSync(new URL('../assets/chomper.svg',dir)))
   assert.match(html,/data-plant="vine"/)
   assert.ok(existsSync(new URL('../assets/vine.svg',dir)))
   assert.match(html,/二期答题后解锁/)

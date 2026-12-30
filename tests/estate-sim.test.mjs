@@ -92,6 +92,24 @@ test('charged cabbage arcs and damages a cluster only on landing', () => {
   assert.equal(r.ammo,7)
 })
 
+test('chomper bites only inside its forward cone and can trigger a charged multi-bite', () => {
+  const r=empty('chomper')
+  const front=spawn(r,'walker',r.x,r.z-3)
+  const side=spawn(r,'walker',r.x+4,r.z-1)
+  tick(r,{fire:true})
+  assert.equal(front.hp,0)
+  assert.equal(side.hp,side.max)
+  assert.ok(r.events.some(e=>e.type==='fire'&&e.bite))
+  const r2=empty('chomper')
+  const a=spawn(r2,'walker',r2.x,r2.z-3)
+  const b=spawn(r2,'runner',r2.x+.6,r2.z-3.7)
+  r2.energy=100
+  tick(r2,{skill:true})
+  assert.equal(a.hp,0)
+  assert.equal(b.hp,0)
+  assert.ok(r2.events.some(e=>e.type==='skill'&&e.bite))
+})
+
 test('XP choice freezes combat and exactly one local upgrade can be picked', () => {
   const r=empty()
   r.xp=r.nextXp-1

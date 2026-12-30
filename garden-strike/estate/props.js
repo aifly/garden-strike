@@ -77,6 +77,11 @@ export function itemModel(kind){
   }else if(kind==='potatoMine'){
     // A chunky potato body, leafy crown and readable warning bud keep the
     // placed mine visually solid while only the tactical preview is ghosted.
+    // A low dirt mound keeps the mine grounded while leaving the beacon and
+    // angry face readable from the gameplay camera.  The body sinks into this
+    // mound when the model is placed on the lawn, matching the UI reference.
+    const mound=piece(g,new T.SphereGeometry(1,18,10),0x694022,0,.13,.02,1.24,.18,1.02)
+    const moundTop=piece(g,new T.SphereGeometry(1,16,10),0x87542d,0,.23,.02,1.08,.12,.9)
     const body=piece(g,new T.SphereGeometry(1,22,14),0xb86b32,0,.6,0,1.05,.74,.88)
     piece(g,new T.SphereGeometry(1,18,12),0xc9823c,-.05,.63,.75,.52,.22,.16)
     const spots=[[-.5,.78,.84,.1,.075,.045],[.38,.82,.86,.09,.07,.04],[-.18,.43,.88,.075,.055,.035],[.5,.5,.7,.07,.05,.035]]
@@ -100,6 +105,8 @@ export function itemModel(kind){
     g.userData.stalk=stalk
     g.userData.leaves=leaves
     g.userData.body=body
+    g.userData.mound=mound
+    g.userData.moundTop=moundTop
   }else if(kind==='nutWall'){
     const shell=piece(g,new T.SphereGeometry(1,22,14),0xc78a3d,0,1.18,0,2.15,1.35,.48)
     shell.scale.y=.9

@@ -5,7 +5,7 @@ import { buildPlant } from '../garden-strike/plants.js'
 import { buildEnemy, buildBoss } from '../garden-strike/enemies.js'
 import { createWorld } from '../garden-strike/world.js'
 test('all models have a physical volume, valid animation and no growing node count', () => {
-  for (const obj of [buildPlant('pea'), buildPlant('cabbage'), ...['walker','runner','shield','skater','thrower','brute'].map(buildEnemy), buildBoss()]) {
+  for (const obj of [buildPlant('pea'), buildPlant('cabbage'), buildPlant('chomper'), ...['walker','runner','shield','skater','thrower','brute'].map(buildEnemy), buildBoss()]) {
     const count = obj.children.length
     for (const t of [0,0.25,2,15]) {
       obj.userData.animate(t)

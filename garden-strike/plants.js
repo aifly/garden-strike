@@ -242,7 +242,110 @@ function cabbageSling(root) {
   return {part,muzzle}
 }
 
+// 大嘴花 uses a clear silhouette in the battle camera.  Its purple petals,
+// green lip and rows of teeth stay readable even when the hero is scaled down.
+function chomperBody(root) {
+  const green = new THREE.MeshPhongMaterial({color:0x6bb52a,emissive:0x142b05,shininess:34})
+  const leafGreen = new THREE.MeshPhongMaterial({color:0x3f8f20,emissive:0x0b2208,shininess:22})
+  const petal = new THREE.MeshPhongMaterial({color:0x8b2ca8,emissive:0x280a32,shininess:38})
+  const petalHi = new THREE.MeshPhongMaterial({color:0xc649c8,emissive:0x39113d,shininess:42})
+  const mouthMat = new THREE.MeshPhongMaterial({color:0x24101f,emissive:0x12040f,shininess:10})
+  const toothMat = new THREE.MeshPhongMaterial({color:0xfff4cf,emissive:0x5a4221,shininess:54})
+
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(.14,.22,.78,12),green)
+  stem.position.set(0,.34,.02)
+  stem.rotation.z=-.04
+  stem.name='chomper stem'
+  root.add(stem)
+
+  for (const side of [-1,1]) {
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(1,12,8),leafGreen)
+    leaf.scale.set(.5,.12,.84)
+    leaf.position.set(side*.48,.23,.10)
+    leaf.rotation.z=side*.35
+    leaf.rotation.x=-.28
+    leaf.name='chomper leaf'
+    root.add(leaf)
+  }
+
+  const flower = new THREE.Group()
+  flower.position.set(0,1.02,-.08)
+  flower.name='大嘴花花冠'
+  root.add(flower)
+  for (let i=0;i<8;i++) {
+    const a=TAU*i/8
+    const p=new THREE.Mesh(new THREE.SphereGeometry(1,14,9),i%2?petal:petalHi)
+    p.scale.set(.34,.14,.58)
+    p.position.set(Math.sin(a)*.38,Math.cos(a)*.36,.04+Math.cos(a)*.04)
+    p.rotation.z=-a
+    p.rotation.x=-.16
+    p.name='purple petal'
+    flower.add(p)
+  }
+  const head = new THREE.Mesh(new THREE.SphereGeometry(1,18,12),green)
+  head.scale.set(.55,.5,.48)
+  head.position.set(0,0,-.02)
+  head.name='chomper head'
+  flower.add(head)
+  const mouth = new THREE.Mesh(new THREE.SphereGeometry(1,18,10),mouthMat)
+  mouth.scale.set(.43,.32,.10)
+  mouth.position.set(0,-.02,-.45)
+  mouth.name='open mouth'
+  flower.add(mouth)
+  const lip = new THREE.Mesh(new THREE.TorusGeometry(.43,.105,10,28),green)
+  lip.scale.set(1,.78,1)
+  lip.position.set(0,-.02,-.51)
+  lip.name='green mouth rim'
+  flower.add(lip)
+  const topTeeth=[], bottomTeeth=[]
+  for (let i=0;i<5;i++) {
+    const x=(i-2)*.17
+    const top=new THREE.Mesh(new THREE.ConeGeometry(.055,.16,7),toothMat)
+    top.position.set(x,.205,-.58); top.rotation.x=PI
+    flower.add(top); topTeeth.push(top)
+    const bottom=new THREE.Mesh(new THREE.ConeGeometry(.05,.14,7),toothMat)
+    bottom.position.set(x,-.20,-.58)
+    flower.add(bottom); bottomTeeth.push(bottom)
+  }
+  const eyes=[]
+  for (const side of [-1,1]) {
+    const eye=new THREE.Mesh(new THREE.SphereGeometry(.085,10,8),toothMat)
+    eye.position.set(side*.20,.20,-.42)
+    flower.add(eye); eyes.push(eye)
+    const pupil=new THREE.Mesh(new THREE.SphereGeometry(.038,8,6),mouthMat)
+    pupil.position.set(side*.20,.20,-.493)
+    flower.add(pupil)
+  }
+  const muzzle=new THREE.Object3D()
+  muzzle.position.set(0,1.00,.97)
+  root.add(muzzle)
+  root.userData.muzzles=[muzzle]
+  root.userData.animate=(time,level=1,kick=0)=>{
+    const bite=Math.min(1,Math.max(0,kick))*Math.max(0,1-Math.max(0,kick-1))
+    const pulse=.035*sin(time*4)
+    // The chase camera sits behind the plant. Turn the flower face toward
+    // the camera so the purple petals, mouth and teeth remain readable while
+    // the attack direction is still handled by the simulation yaw.
+    flower.rotation.y=PI
+    flower.rotation.z=pulse
+    flower.position.y=1.02+.018*sin(time*3)
+    for (const p of flower.children) if (p.name==='purple petal') p.rotation.x=-.16+.05*sin(time*2+p.position.x*3)
+    for (const tooth of topTeeth) tooth.position.y=.205+.075*bite
+    for (const tooth of bottomTeeth) tooth.position.y=-.20-.075*bite
+    mouth.scale.y=.32+.13*bite
+    lip.scale.y=.78+.16*bite
+    stem.scale.y=1+.025*sin(time*3)
+  }
+  root.userData.animate(0)
+}
+
 export function buildPlant(type) {
+  if (type === 'chomper') {
+    const root = new THREE.Group()
+    root.name = '大嘴花'
+    chomperBody(root)
+    return root
+  }
   const root = new THREE.Group()
   const cabbage = type === 'cabbage'
   root.name = cabbage ? '卷心菜重炮' : '豌豆飞梭'

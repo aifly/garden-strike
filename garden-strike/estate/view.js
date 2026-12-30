@@ -35,12 +35,12 @@ export function createView(canvas,overlay){
   const renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:true,powerPreference:'high-performance'})
   const c=overlay.getContext('2d'),camera=new T.PerspectiveCamera(54,16/9,.075,260)
   const scene=new T.Scene(),garden=createEstate(scene)
-  // Vine uses the pea silhouette until its dedicated art asset is available.
-  const heroes={pea:buildPlant('pea'),cabbage:buildPlant('cabbage'),vine:buildVineHero()}
+  const heroes={pea:buildPlant('pea'),cabbage:buildPlant('cabbage'),chomper:buildPlant('chomper'),vine:buildVineHero()}
   const pools=new Map(),fx=[],worldBlasts=[]
   const blastCoreGeometry=new T.SphereGeometry(1,18,12)
   const blastSparkGeometry=new T.TetrahedronGeometry(1,0)
   const blastFlameGeometry=new T.TetrahedronGeometry(1,0)
+  const blastDirtGeometry=new T.DodecahedronGeometry(1,0)
   const blastSmokeGeometry=new T.SphereGeometry(1,10,8)
   const shade=paint(96,c=>{
     const gradient=c.createRadialGradient(48,48,0,48,48,48)
@@ -112,6 +112,15 @@ export function createView(canvas,overlay){
       root.add(mesh)
       sparks.push({mesh,angle:i*TAU/16+(i%3)*.08,speed:.58+(i%5)*.1,lift:.7+(i%4)*.18,size:.045+(i%3)*.018})
     }
+    const dirt=[]
+    for(let i=0;i<10;i++){
+      const mesh=new T.Mesh(blastDirtGeometry,new T.MeshBasicMaterial({
+        color:i%3===0?0x51321f:i%2?0x744322:0x9b5a28,
+        transparent:true,opacity:0,depthWrite:false
+      }))
+      root.add(mesh)
+      dirt.push({mesh,angle:i*TAU/10+.12,speed:.35+(i%4)*.12,lift:.55+(i%3)*.16,size:.06+(i%3)*.025})
+    }
     const flames=[]
     for(let i=0;i<8;i++){
       const mesh=new T.Mesh(blastFlameGeometry,new T.MeshBasicMaterial({color:i%2?0xff4a14:0xffb52e,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false}))
@@ -126,7 +135,7 @@ export function createView(canvas,overlay){
     }
     root.visible=false
     scene.add(root)
-    return {root,groundGlow,fire,coreSprite,smokeCloud,core,flash,ringOuter,ringInner,sparks,flames,smoke,active:false,age:0,life:1.02,radius:3.2}
+    return {root,groundGlow,fire,coreSprite,smokeCloud,core,flash,ringOuter,ringInner,sparks,dirt,flames,smoke,active:false,age:0,life:1.02,radius:3.2}
   }
   function spawnWorldBlast(e){
     let fx=worldBlasts.find(item=>!item.active)
@@ -191,6 +200,15 @@ export function createView(canvas,overlay){
         spark.mesh.rotation.set(fx.age*5+spark.angle,fx.age*7,spark.angle+fx.age*3)
         spark.mesh.scale.setScalar(spark.size*radius*(1-q*.72))
         spark.mesh.material.opacity=fade*.95
+      }
+      for(const chunk of fx.dirt){
+        const flight=Math.min(1,fx.age/.76)
+        const distance=radius*(.12+chunk.speed*flight)
+        const lift=chunk.lift*radius*flight-2.9*radius*flight*flight
+        chunk.mesh.position.set(cos(chunk.angle)*distance,.16+lift,sin(chunk.angle)*distance)
+        chunk.mesh.rotation.set(fx.age*5+chunk.angle,fx.age*7,chunk.angle+fx.age*3)
+        chunk.mesh.scale.setScalar(chunk.size*radius*(1-q*.62))
+        chunk.mesh.material.opacity=fade*.88
       }
       for(const flame of fx.flames){
         const flameQ=Math.min(1,fx.age/.48)
@@ -261,12 +279,50 @@ export function createView(canvas,overlay){
       ring.scale.setScalar(radius)
     }
   }
+  function mineWarning(){
+    const group=new T.Group()
+    const points=[]
+    const segments=24
+    for(let i=0;i<segments;i++){
+      const a=i*TAU/segments+.045
+      const b=(i+.68)*TAU/segments-.045
+      points.push(cos(a),.012,sin(a),cos(b),.012,sin(b))
+    }
+    const geometry=new T.BufferGeometry()
+    geometry.setAttribute('position',new T.Float32BufferAttribute(points,3))
+    const ring=new T.LineSegments(geometry,new T.LineBasicMaterial({
+      color:0xff6b1c,transparent:true,opacity:.9,depthWrite:false,toneMapped:false
+    }))
+    group.add(ring)
+    const disk=new T.Mesh(new T.CircleGeometry(.985,64),new T.MeshBasicMaterial({
+      color:0xff5b19,transparent:true,opacity:.075,side:T.DoubleSide,depthWrite:false,toneMapped:false
+    }))
+    disk.rotation.x=-PI/2
+    disk.position.y=-.006
+    group.add(disk)
+    const arrows=[]
+    const up=new T.Vector3(0,1,0)
+    for(let i=0;i<8;i++){
+      const a=i*TAU/8
+      const arrow=new T.Mesh(new T.ConeGeometry(.105,.26,3),new T.MeshBasicMaterial({
+        color:0xff8a25,transparent:true,opacity:.92,depthWrite:false,toneMapped:false
+      }))
+      arrow.position.set(cos(a),.034,sin(a))
+      arrow.quaternion.setFromUnitVectors(up,new T.Vector3(cos(a),0,sin(a)))
+      group.add(arrow)
+      arrows.push(arrow)
+    }
+    group.userData.ring=ring
+    group.userData.disk=disk
+    group.userData.arrows=arrows
+    return group
+  }
   function tacticalItems(r,control){
     const mines=r.potatoMines||r.tacticalMines||r.mines||[]
     for(const mine of mines){
       if(mine.used||mine.destroyed||mine.expired)continue
       const y=heightAt(mine.x,mine.z)
-      const model=take('potatoMine'+mine.id,()=>itemModel('potatoMine'),mine.x,y,mine.z)
+      const model=take('potatoMine'+mine.id,()=>itemModel('potatoMine'),mine.x,y-.035,mine.z)
       model.rotation.y=mine.id*.73
       const armed=!!mine.active
       const bob=1+.025*sin(r.time*5+mine.id)
@@ -277,11 +333,18 @@ export function createView(canvas,overlay){
       const beaconPulse=.84+.26*flash
       if(beacon){beacon.scale.set(.18*beaconPulse,.16*beaconPulse,.18*beaconPulse);beacon.material.color.setHex(armed?0xff2815:0xff6b24)}
       if(beaconCore){const corePulse=.8+.35*flash;beaconCore.scale.set(.08*corePulse,.07*corePulse,.06*corePulse)}
-      const ring=take('mineRing'+mine.id,()=>new T.Mesh(new T.RingGeometry(.96,1,72),new T.MeshBasicMaterial({color:0xff8a25,transparent:true,opacity:.72,side:T.DoubleSide,depthWrite:false})),mine.x,y+.035,mine.z)
-      ring.rotation.x=-PI/2
-      ring.scale.setScalar((mine.radius||3.2)*(armed?1+.08*flash:1))
-      ring.material.color.setHex(armed?0xff5b19:0xffb52e)
-      ring.material.opacity=armed?.45+.28*flash:.38
+      const ring=take('mineWarning'+mine.id,mineWarning,mine.x,y+.045,mine.z)
+      const pulse=armed?1+.08*flash:1
+      ring.scale.setScalar((mine.radius||3.2)*pulse)
+      ring.rotation.y=(mine.id*.41+r.time*(armed?.35:.08))%TAU
+      const ringOpacity=armed?.58+.34*flash:.48
+      ring.userData.ring.material.color.setHex(armed?0xff5b19:0xffb52e)
+      ring.userData.ring.material.opacity=ringOpacity
+      ring.userData.disk.material.opacity=armed?.09+.04*flash:.06
+      for(const arrow of ring.userData.arrows){
+        arrow.material.color.setHex(armed?0xff4912:0xffa02e)
+        arrow.material.opacity=armed?.68+.3*flash:.58
+      }
       shadow({x:mine.x,y,z:mine.z},1.8,1.4)
     }
     const walls=r.nutWalls||r.walls||[]
@@ -316,9 +379,12 @@ export function createView(canvas,overlay){
         node.material.depthWrite=false
       })
       if(mode==='mine'){
-        const ring=take('mineGhostRing',()=>new T.Mesh(new T.RingGeometry(.96,1,72),new T.MeshBasicMaterial({color:0xffb52e,transparent:true,opacity:.6,side:T.DoubleSide,depthWrite:false})),x,y+.03,z)
-        ring.rotation.x=-PI/2
+        const ring=take('mineGhostWarning',mineWarning,x,y+.04,z)
         ring.scale.setScalar(3.2)
+        ring.rotation.y=r.time*.08
+        ring.userData.ring.material.opacity=.33
+        ring.userData.disk.material.opacity=.035
+        for(const arrow of ring.userData.arrows)arrow.material.opacity=.34
       }
     }
   }
@@ -405,6 +471,37 @@ export function createView(canvas,overlay){
     ring.rotation.x=-PI/2
     ring.scale.setScalar(radius)
   }
+  function chomperPreview(r,control){
+    if(r.plant!=='chomper'||!control.aim)return
+    const half=55*PI/360,range=4.6
+    const group=take('chomperPreview',()=>{
+      const g=new T.Group()
+      const ring=new T.Mesh(new T.RingGeometry(.975,1,80),new T.MeshBasicMaterial({
+        color:0xd8ff42,transparent:true,opacity:.72,side:T.DoubleSide,depthWrite:false,toneMapped:false
+      }))
+      ring.rotation.x=-PI/2
+      const points=[]
+      for(const a of [-half,half])points.push(0,.025,0,sin(a)*range,.03,-cos(a)*range)
+      const geometry=new T.BufferGeometry()
+      geometry.setAttribute('position',new T.Float32BufferAttribute(points,3))
+      const cone=new T.LineSegments(geometry,new T.LineBasicMaterial({
+        color:0xfff07a,transparent:true,opacity:.88,depthWrite:false,toneMapped:false
+      }))
+      const face=new T.Mesh(new T.CircleGeometry(1,28,PI/2-half,half*2),new T.MeshBasicMaterial({
+        color:0xb4f52e,transparent:true,opacity:.08,side:T.DoubleSide,depthWrite:false,toneMapped:false
+      }))
+      face.rotation.x=-PI/2
+      g.add(face,ring,cone)
+      g.userData.ring=ring
+      g.userData.face=face
+      return g
+    },r.x,heightAt(r.x,r.z)+.075,r.z)
+    group.rotation.y=r.yaw
+    group.userData.ring.scale.setScalar(range)
+    group.userData.face.scale.setScalar(range)
+    group.userData.ring.material.opacity=.58+.12*sin(r.time*7)
+    group.userData.face.material.opacity=.065+.025*sin(r.time*7)
+  }
   function effects(r,muzzle,dt){
     if(flash>0&&boom>.54){
       const a=project(muzzle.x,muzzle.y,muzzle.z)
@@ -490,6 +587,7 @@ export function createView(canvas,overlay){
     tacticalItems(r,control)
     vinePreview(r)
     if(control.aim && control.aimPoint && r.plant==='cabbage' && !r.reload)forecast(r,control)
+    chomperPreview(r,control)
     for(const m of r.mobs)enemy(m,t)
     for(const a of r.hazards)hazard(a,t)
     const hero=take('hero'+r.plant,()=>heroes[r.plant],r.x,r.y+1.3+.046*sin(t*6),r.z)
