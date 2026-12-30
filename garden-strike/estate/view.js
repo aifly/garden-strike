@@ -37,7 +37,11 @@ export function createView(canvas,overlay){
   const scene=new T.Scene(),garden=createEstate(scene)
   // Vine uses the pea silhouette until its dedicated art asset is available.
   const heroes={pea:buildPlant('pea'),cabbage:buildPlant('cabbage'),vine:buildVineHero()}
-  const pools=new Map(),fx=[]
+  const pools=new Map(),fx=[],worldBlasts=[]
+  const blastCoreGeometry=new T.SphereGeometry(1,18,12)
+  const blastSparkGeometry=new T.TetrahedronGeometry(1,0)
+  const blastFlameGeometry=new T.TetrahedronGeometry(1,0)
+  const blastSmokeGeometry=new T.SphereGeometry(1,10,8)
   const shade=paint(96,c=>{
     const gradient=c.createRadialGradient(48,48,0,48,48,48)
     gradient.addColorStop(0,'#142200b5');gradient.addColorStop(.53,'#11240767');gradient.addColorStop(1,'#14300400')
@@ -69,6 +73,111 @@ export function createView(canvas,overlay){
     node.visible=true
     node.position.set(x,y,z)
     return node
+  }
+  function createWorldBlast(){
+    const root=new T.Group()
+    const core=new T.Mesh(blastCoreGeometry,new T.MeshBasicMaterial({color:0xff6b18,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false}))
+    const flash=new T.Mesh(blastCoreGeometry,new T.MeshBasicMaterial({color:0xffffe0,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false}))
+    const ringOuter=new T.Mesh(new T.TorusGeometry(1,.045,8,64),new T.MeshBasicMaterial({color:0xffb52e,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false}))
+    const ringInner=new T.Mesh(new T.TorusGeometry(1,.028,8,64),new T.MeshBasicMaterial({color:0xfff2a1,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false}))
+    ringOuter.rotation.x=PI/2
+    ringInner.rotation.x=PI/2
+    const groundGlow=new T.Sprite(new T.SpriteMaterial({map:glow,color:0xff8a25,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false}))
+    groundGlow.position.y=.025
+    root.add(groundGlow,core,flash,ringOuter,ringInner)
+    const sparks=[]
+    for(let i=0;i<16;i++){
+      const mesh=new T.Mesh(blastSparkGeometry,new T.MeshBasicMaterial({color:i%4===0?0xfff7ad:i%3===0?0xff7b1c:0xffc13a,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false}))
+      root.add(mesh)
+      sparks.push({mesh,angle:i*TAU/16+(i%3)*.08,speed:.58+(i%5)*.1,lift:.7+(i%4)*.18,size:.045+(i%3)*.018})
+    }
+    const flames=[]
+    for(let i=0;i<8;i++){
+      const mesh=new T.Mesh(blastFlameGeometry,new T.MeshBasicMaterial({color:i%2?0xff4a14:0xffb52e,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false}))
+      root.add(mesh)
+      flames.push({mesh,angle:i*TAU/8+.18,speed:.22+(i%3)*.08,size:.12+(i%4)*.025})
+    }
+    const smoke=[]
+    for(let i=0;i<8;i++){
+      const mesh=new T.Mesh(blastSmokeGeometry,new T.MeshBasicMaterial({color:i%2?0x6e4934:0xa86132,transparent:true,opacity:0,depthWrite:false}))
+      root.add(mesh)
+      smoke.push({mesh,angle:i*TAU/8+.18,speed:.22+(i%3)*.08,size:.12+(i%4)*.025})
+    }
+    root.visible=false
+    scene.add(root)
+    return {root,groundGlow,core,flash,ringOuter,ringInner,sparks,flames,smoke,active:false,age:0,life:1.02,radius:3.2}
+  }
+  function spawnWorldBlast(e){
+    let fx=worldBlasts.find(item=>!item.active)
+    if(!fx){
+      if(worldBlasts.length<8){fx=createWorldBlast();worldBlasts.push(fx)}
+      else fx=worldBlasts.reduce((old,item)=>item.age>old.age?item:old,worldBlasts[0])
+    }
+    fx.active=true
+    fx.age=0
+    fx.life=1.02
+    fx.radius=Math.max(2.4,e.radius||3.2)
+    fx.root.visible=true
+    fx.root.position.set(e.x,e.y+.06,e.z)
+    return fx
+  }
+  function updateWorldBlasts(dt){
+    for(const fx of worldBlasts){
+      if(!fx.active)continue
+      fx.age+=dt
+      const q=Math.min(1,fx.age/fx.life)
+      if(q>=1){
+        fx.active=false
+        fx.root.visible=false
+        continue
+      }
+      const radius=fx.radius
+      const pop=Math.min(1,fx.age/.14)
+      const fade=Math.max(0,1-q)
+      const ringFade=Math.max(0,1-q/.92)
+      fx.root.position.y+=0
+      fx.groundGlow.scale.setScalar(radius*(.52+.7*pop))
+      fx.groundGlow.material.opacity=ringFade*.24
+      fx.core.position.set(0,.34+.14*pop,0)
+      fx.core.scale.setScalar(radius*(.07+.17*pop)*(1-q*.2))
+      fx.core.material.opacity=.46*fade
+      fx.flash.position.set(0,.42,0)
+      fx.flash.scale.setScalar(radius*(.06+.3*Math.max(0,1-q/.2)))
+      fx.flash.material.opacity=Math.max(0,1-q/.22)*.7
+      fx.ringOuter.position.y=.055
+      fx.ringOuter.scale.setScalar(radius*(.16+.94*pop))
+      fx.ringOuter.rotation.z+=dt*1.7
+      fx.ringOuter.material.opacity=ringFade*.85
+      fx.ringInner.position.y=.08
+      fx.ringInner.scale.setScalar(radius*(.08+.66*Math.min(1,fx.age/.28)))
+      fx.ringInner.rotation.z-=dt*2.4
+      fx.ringInner.material.opacity=ringFade*.92
+      for(const spark of fx.sparks){
+        const flight=Math.min(1,fx.age/.78)
+        const distance=radius*(.18+spark.speed*flight)
+        const lift=spark.lift*radius*flight-2.8*radius*flight*flight
+        spark.mesh.position.set(cos(spark.angle)*distance,.25+lift,sin(spark.angle)*distance)
+        spark.mesh.rotation.set(fx.age*5+spark.angle,fx.age*7,spark.angle+fx.age*3)
+        spark.mesh.scale.setScalar(spark.size*radius*(1-q*.72))
+        spark.mesh.material.opacity=fade*.95
+      }
+      for(const flame of fx.flames){
+        const flameQ=Math.min(1,fx.age/.48)
+        const distance=radius*(.08+flame.speed*flameQ)
+        flame.mesh.position.set(cos(flame.angle)*distance,.2+radius*(.12+.26*flameQ),sin(flame.angle)*distance)
+        flame.mesh.rotation.set(flameQ*4+flame.angle,flameQ*5,flame.angle)
+        const size=radius*flame.size*(.7+1.15*flameQ)
+        flame.mesh.scale.set(size*.72,size,size*.72)
+        flame.mesh.material.opacity=Math.max(0,1-flameQ)*fade*.72
+      }
+      for(const puff of fx.smoke){
+        const rise=Math.min(1,Math.max(0,(fx.age-.28)/.74))
+        const distance=radius*(.42+puff.speed*rise)
+        puff.mesh.position.set(cos(puff.angle)*distance,.52+radius*(.48+.64*rise),sin(puff.angle)*distance)
+        puff.mesh.scale.setScalar(puff.size*radius*(.72+.9*rise))
+        puff.mesh.material.opacity=Math.max(0,(1-rise)*.13)
+      }
+    }
   }
   function shadow(o,sx,sz){
     const m=take('shadow',()=>decal(shade),o.x,o.y+.04,o.z)
@@ -288,53 +397,17 @@ export function createView(canvas,overlay){
       const [x,py]=pt,d=camera.position.distanceTo(v.set(f.x,y,f.z))
       const scale=Math.min(h*.26,h/(d+.5))
       if(blast){
-        const fade=1-q
-        const grow=Math.min(1,q/.22)
-        const collapse=1-Math.max(0,(q-.72)/.28)
-        const base=Math.min(h*.31,Math.max(42,(f.radius||3.2)*scale))
-        const outer=base*(.24+.98*grow)*collapse
-        const core=outer*(.6-.25*q)
         const flashPhase=Math.max(0,1-q/.17)
         if(flashPhase>0){
-          c.globalAlpha=flashPhase*.8
-          const flashRadius=base*(.28+flashPhase*.82)
+          c.globalAlpha=flashPhase*.26
+          const base=Math.min(h*.25,Math.max(34,(f.radius||3.2)*scale))
+          const flashRadius=base*(.12+flashPhase*.34)
           const flashGradient=c.createRadialGradient(x,py,0,x,py,flashRadius)
           flashGradient.addColorStop(0,'#ffffff')
           flashGradient.addColorStop(.18,'#fff7b0')
           flashGradient.addColorStop(1,'#ff8b1800')
           c.fillStyle=flashGradient
           c.beginPath();c.arc(x,py,flashRadius,0,TAU);c.fill()
-        }
-        c.globalAlpha=fade
-        const gradient=c.createRadialGradient(x,py,0,x,py,Math.max(1,core))
-        gradient.addColorStop(0,'#fffde6')
-        gradient.addColorStop(.16,'#fff3a4')
-        gradient.addColorStop(.48,'#ffad2fdd')
-        gradient.addColorStop(1,'#ff3d0000')
-        c.fillStyle=gradient
-        c.beginPath();c.arc(x,py,Math.max(1,core),0,2*PI);c.fill()
-        c.strokeStyle='#fff4a1';c.lineWidth=Math.max(2,6*(1-q))
-        c.beginPath();c.ellipse(x,py,Math.max(1,outer),Math.max(1,outer*.42),0,0,TAU);c.stroke()
-        c.strokeStyle='#ff6a1c';c.lineWidth=Math.max(2,11*(1-q))
-        c.beginPath();c.ellipse(x,py,Math.max(1,outer*.72),Math.max(1,outer*.3),0,0,TAU);c.stroke()
-        for(let j=0;j<24;j++){
-          const a=f.seed+j*TAU/24
-          const inner=outer*(.35+.35*((j*7)%5)/4)
-          const length=outer*(.2+.24*((j*3)%4)/3)
-          stroke([x+cos(a)*inner,py+sin(a)*inner*.72],[x+cos(a)*(inner+length),py+sin(a)*(inner+length)*.72],j%3?'#ffb52e':'#fffbe0',Math.max(2,4*(1-q)))
-          const drift=outer*(.48+.38*q)
-          dot(x+cos(a)*drift,py+sin(a)*drift*.62-outer*.24*q,Math.max(2,5*(1-q)),j%3?'#8c4a1e':'#ffd263')
-        }
-        if(q>.18){
-          const smokeQ=(q-.18)/.82
-          c.globalAlpha=(1-smokeQ)*.28
-          for(let j=0;j<7;j++){
-            const a=f.seed+j*TAU/7
-            const sx=x+cos(a)*outer*(.24+.5*smokeQ)
-            const sy=py-sin(Math.abs(a))*outer*.28-outer*(.12+.34*smokeQ)
-            c.fillStyle=j%2?'#6a4a32':'#b36b32'
-            c.beginPath();c.arc(sx,sy,Math.max(3,outer*(.08+.06*smokeQ)),0,TAU);c.fill()
-          }
         }
         c.globalAlpha=1
         continue
@@ -361,12 +434,17 @@ export function createView(canvas,overlay){
   }
   function event(e){
     if(e.type==='fire'){flash=.094;hand++}
+    if(e.type==='blast')spawnWorldBlast(e)
     if(['blast','hit','kill'].includes(e.type)){
       fx.push({...e,age:0,life:e.type==='blast'?1.02:e.type==='kill'?.55:.38,seed:Math.random()*PI})
     }
   }
   function prepare(r,control,dt){
-    if(lastRun!==r){lastRun=r;fx.length=0;boom=1;bank=flash=zoom=hand=0}
+    if(lastRun!==r){
+      lastRun=r;fx.length=0
+      for(const blast of worldBlasts){blast.active=false;blast.root.visible=false}
+      boom=1;bank=flash=zoom=hand=0
+    }
     zoom+=(Number(control.aim)-zoom)*(1-Math.exp(-dt*16))
     boom=poseCamera(camera,r,control.yaw,control.pitch,zoom,Math.min(1,boom+dt*3.7))
     return aimPoint(camera,r)
@@ -430,6 +508,7 @@ export function createView(canvas,overlay){
       model.rotation.set(-q*2,PI-f.yaw,q*.68,'YXZ')
       model.scale.setScalar(Math.max(.02,1-q*q))
     }
+    updateWorldBlasts(dt)
     for(const p of pools.values())for(let i=p.count;i<p.arr.length;i++)p.arr[i].visible=false
     renderer.render(scene,camera)
     effects(r,muzzle,dt)
