@@ -52,6 +52,24 @@ export function createView(canvas,overlay){
     gradient.addColorStop(0,'#fff');gradient.addColorStop(.22,'#ffffffad');gradient.addColorStop(1,'#fff0')
     c.fillStyle=gradient;c.fillRect(0,0,128,128)
   })
+  const blastFire=paint(256,c=>{
+    const g=c.createRadialGradient(128,128,0,128,128,126)
+    g.addColorStop(0,'#fffde5');g.addColorStop(.12,'#fff3a1');g.addColorStop(.28,'#ffb52e');g.addColorStop(.54,'#ff5a18cc');g.addColorStop(.78,'#d6281200');g.addColorStop(1,'#8b1b0000')
+    c.fillStyle=g;c.fillRect(0,0,256,256)
+    c.save();c.translate(128,128)
+    for(let i=0;i<16;i++){
+      const a=i*TAU/16
+      const len=70+(i*23)%64
+      c.save();c.rotate(a);c.fillStyle=i%3?'#ff9b20aa':'#fff2a477'
+      c.beginPath();c.moveTo(-11,22);c.lineTo(-5,-len*.48);c.lineTo(0,-len);c.lineTo(8,-len*.52);c.lineTo(12,22);c.closePath();c.fill();c.restore()
+    }
+    c.restore()
+  })
+  const blastSmoke=paint(192,c=>{
+    const g=c.createRadialGradient(96,96,0,96,96,92)
+    g.addColorStop(0,'#4d3525aa');g.addColorStop(.4,'#6d4a3290');g.addColorStop(.72,'#3d2b2470');g.addColorStop(1,'#231b1800')
+    c.fillStyle=g;c.fillRect(0,0,192,192)
+  })
   const warnings={charge:warningMap(true),spore:warningMap(false)}
   const zone=new T.RingGeometry(.986,1,128)
   let w=0,h=0,dpi=1,zoom=0,boom=1,bank=0,flash=0,hand=0,lastRun
@@ -76,6 +94,9 @@ export function createView(canvas,overlay){
   }
   function createWorldBlast(){
     const root=new T.Group()
+    const fire=new T.Sprite(new T.SpriteMaterial({map:blastFire,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false}))
+    const coreSprite=new T.Sprite(new T.SpriteMaterial({map:glow,color:0xffffd0,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false}))
+    const smokeCloud=new T.Sprite(new T.SpriteMaterial({map:blastSmoke,transparent:true,opacity:0,depthWrite:false}))
     const core=new T.Mesh(blastCoreGeometry,new T.MeshBasicMaterial({color:0xff6b18,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false}))
     const flash=new T.Mesh(blastCoreGeometry,new T.MeshBasicMaterial({color:0xffffe0,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false}))
     const ringOuter=new T.Mesh(new T.TorusGeometry(1,.045,8,64),new T.MeshBasicMaterial({color:0xffb52e,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false}))
@@ -84,7 +105,7 @@ export function createView(canvas,overlay){
     ringInner.rotation.x=PI/2
     const groundGlow=new T.Sprite(new T.SpriteMaterial({map:glow,color:0xff8a25,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false}))
     groundGlow.position.y=.025
-    root.add(groundGlow,core,flash,ringOuter,ringInner)
+    root.add(groundGlow,fire,coreSprite,smokeCloud,core,flash,ringOuter,ringInner)
     const sparks=[]
     for(let i=0;i<16;i++){
       const mesh=new T.Mesh(blastSparkGeometry,new T.MeshBasicMaterial({color:i%4===0?0xfff7ad:i%3===0?0xff7b1c:0xffc13a,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false}))
@@ -105,7 +126,7 @@ export function createView(canvas,overlay){
     }
     root.visible=false
     scene.add(root)
-    return {root,groundGlow,core,flash,ringOuter,ringInner,sparks,flames,smoke,active:false,age:0,life:1.02,radius:3.2}
+    return {root,groundGlow,fire,coreSprite,smokeCloud,core,flash,ringOuter,ringInner,sparks,flames,smoke,active:false,age:0,life:1.02,radius:3.2}
   }
   function spawnWorldBlast(e){
     let fx=worldBlasts.find(item=>!item.active)
@@ -138,6 +159,16 @@ export function createView(canvas,overlay){
       fx.root.position.y+=0
       fx.groundGlow.scale.setScalar(radius*(.52+.7*pop))
       fx.groundGlow.material.opacity=ringFade*.24
+      fx.fire.position.set(0,.58+.2*pop,0)
+      fx.fire.scale.setScalar(radius*(.48+.5*pop))
+      fx.fire.material.opacity=Math.min(.92,fade*1.16)
+      fx.coreSprite.position.set(0,.58+.25*pop,0)
+      fx.coreSprite.scale.setScalar(radius*(.14+.28*pop))
+      fx.coreSprite.material.opacity=Math.max(0,1-q/.38)*.85
+      const smokeRise=Math.min(1,Math.max(0,(fx.age-.2)/.82))
+      fx.smokeCloud.position.set(0,.78+radius*(.25+.7*smokeRise),0)
+      fx.smokeCloud.scale.setScalar(radius*(.3+.72*smokeRise))
+      fx.smokeCloud.material.opacity=Math.max(0,(1-smokeRise)*.24)
       fx.core.position.set(0,.34+.14*pop,0)
       fx.core.scale.setScalar(radius*(.07+.17*pop)*(1-q*.2))
       fx.core.material.opacity=.46*fade

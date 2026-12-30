@@ -188,8 +188,6 @@ function updateTactical(r,dt){
     mine.remaining=0
     emit(r,'mine-trigger',{x:mine.x,y:mine.y+.24,z:mine.z,radius:mine.radius})
     explode(r,mine,mine.radius,mine.damage)
-    // The combined “土豆坚果堡垒” leaves a temporary cover after the blast.
-    if(!r.nutWalls.some(w=>w.hp>0&&!w.destroyed))spawnNutWall(r,mine,'mine')
   }
   for(const wall of r.nutWalls){
     if(wall.hp<=0||wall.destroyed)continue

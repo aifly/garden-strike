@@ -440,7 +440,7 @@ test('tactical slot cycles weapon, potato mine and nut wall without firing the m
   assert.equal(cycleTactical(r),'weapon')
 })
 
-test('potato mine arms, explodes on contact and grows a temporary nut wall',()=>{
+test('potato mine arms, explodes on contact and disappears without spawning a nut wall',()=>{
   const r=empty()
   const at={x:0,z:34}
   assert.equal(deployTactical(r,'mine',at),true)
@@ -454,9 +454,9 @@ test('potato mine arms, explodes on contact and grows a temporary nut wall',()=>
   tick(r)
   assert.equal(m.hp,0)
   assert.equal(r.potatoMines.length,0)
-  assert.equal(r.nutWalls.length,1)
+  assert.equal(r.nutWalls.length,0)
   assert.ok(r.events.some(e=>e.type==='mine-trigger'))
-  assert.ok(r.events.some(e=>e.type==='nut-wall'))
+  assert.ok(r.events.some(e=>e.type==='blast'))
 })
 
 test('mine depletion restores the weapon and allows firing again',()=>{
