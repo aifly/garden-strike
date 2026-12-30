@@ -159,6 +159,32 @@ function drawRadar(ctx, image, run) {
   const cz = clamp(run.z - Math.cos(run.yaw)*7,-35,35)
   ctx.setTransform(scale,0,0,scale,(radius-cx)*scale,(radius-cz)*scale)
   ctx.drawImage(image,-64,-64,128,128)
+  if(run.levelMode && Array.isArray(run.routeSegments) && run.routeSegments.length){
+    const segment=Math.max(0,Math.min(run.routeSegments.length-1,Number(run.segment)||0))
+    const points=[{x:run.x,z:run.z},...run.routeSegments.map(g=>({x:Number(g.exit?.x??g.x),z:Number(g.exit?.z??g.z)}))]
+    ctx.save()
+    ctx.lineWidth=.52
+    ctx.setLineDash([1.2,.85])
+    ctx.strokeStyle='#9dff7eaa'
+    ctx.beginPath()
+    for(let i=0;i<points.length-1;i++){
+      if(!Number.isFinite(points[i+1].x)||!Number.isFinite(points[i+1].z))continue
+      ctx.moveTo(points[i].x,points[i].z)
+      ctx.lineTo(points[i+1].x,points[i+1].z)
+    }
+    ctx.stroke()
+    ctx.setLineDash([])
+    run.routeSegments.forEach((gate,index)=>{
+      const x=Number(gate.exit?.x??gate.x),z=Number(gate.exit?.z??gate.z)
+      if(!Number.isFinite(x)||!Number.isFinite(z))return
+      const active=index===segment
+      dot(ctx,x,z,active?1.3:.85,index<segment?'#8dff6a':active?'#ffe66c':'#71837a')
+      ctx.strokeStyle=active?'#fff5a2':'#173d25'
+      ctx.lineWidth=.28
+      ctx.strokeRect(x-(active?1.7:1.1),z-(active?1.7:1.1),active?3.4:2.2,active?3.4:2.2)
+    })
+    ctx.restore()
+  }
   const target = run.objective
   if (target?.radius) {
     dot(ctx,target.x,target.z,target.radius,'#40ffe733')

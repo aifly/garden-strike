@@ -136,6 +136,12 @@ function spawnLevelSegment(r,index){
 function constrainLevelPosition(r){
   const segment=LEVEL_ONE_SEGMENTS[r.segment]
   if(!segment)return
+  // Once the final gate has summoned the boss, the player can enter the
+  // courtyard and fight on the far side of the gate.
+  if(r.segment===LEVEL_ONE_SEGMENTS.length-1 && r.bossSpawned){
+    r.x=clamp(r.x,-18,18)
+    return
+  }
   // The first level follows the northbound garden path. Keep the player
   // behind the current flower gate until the segment is cleared.
   r.z=Math.max(r.z,segment.exit.z)

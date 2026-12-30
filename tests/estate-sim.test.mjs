@@ -506,6 +506,9 @@ test('level one keeps the greenhouse boss behind the final flower gate',()=>{
   tick(r)
   assert.equal(r.bossSpawned,true)
   assert.equal(r.levelBoss?.type,'boss')
+  const gateZ=r.routeExit.z
+  tick(r,{z:-1})
+  assert.ok(r.z<gateZ)
 })
 
 test('nearby zombies target and damage the nut wall before the player',()=>{
