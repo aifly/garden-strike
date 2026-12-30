@@ -9,6 +9,7 @@ import {paint,warningMap,itemModel,projectile,decal} from './props.js?v=3'
 import {cabbageTarget} from './sim.js?v=3'
 
 const {sin,cos,PI}=Math
+const TAU=PI*2
 const v=new T.Vector3()
 
 function buildVineHero(){
@@ -155,6 +156,10 @@ export function createView(canvas,overlay){
       ghost.scale.setScalar(mode==='wall'?1:.82)
       ghost.traverse(node=>{
         if(!node.material)return
+        if(!node.userData.tacticalGhostMaterial){
+          node.material=node.material.clone()
+          node.userData.tacticalGhostMaterial=true
+        }
         node.material.transparent=true
         node.material.opacity=.32
         node.material.depthWrite=false
@@ -265,12 +270,41 @@ export function createView(canvas,overlay){
       const f=fx[i],q=f.age/f.life
       f.age+=dt
       if(q>=1){fx.splice(i,1);continue}
-      const kill=f.type==='kill', impact=f.type==='hit'
+      const kill=f.type==='kill', impact=f.type==='hit', blast=f.type==='blast'
       const y=f.y+(kill?1:0)
       const pt=project(f.x,y,f.z)
       if(!pt)continue
       const [x,py]=pt,d=camera.position.distanceTo(v.set(f.x,y,f.z))
       const scale=Math.min(h*.26,h/(d+.5))
+      if(blast){
+        const fade=1-q
+        const grow=Math.min(1,q/.22)
+        const collapse=1-Math.max(0,(q-.72)/.28)
+        const base=Math.min(h*.31,Math.max(42,(f.radius||3.2)*scale))
+        const outer=base*(.24+.98*grow)*collapse
+        const core=outer*(.6-.25*q)
+        c.globalAlpha=fade
+        const gradient=c.createRadialGradient(x,py,0,x,py,Math.max(1,core))
+        gradient.addColorStop(0,'#fffde6')
+        gradient.addColorStop(.16,'#fff3a4')
+        gradient.addColorStop(.48,'#ffad2fdd')
+        gradient.addColorStop(1,'#ff3d0000')
+        c.fillStyle=gradient
+        c.beginPath();c.arc(x,py,Math.max(1,core),0,2*PI);c.fill()
+        c.strokeStyle='#fff4a1';c.lineWidth=Math.max(2,6*(1-q))
+        c.beginPath();c.arc(x,py,Math.max(1,outer),0,2*PI);c.stroke()
+        c.strokeStyle='#ff6a1c';c.lineWidth=Math.max(2,11*(1-q))
+        c.beginPath();c.arc(x,py,Math.max(1,outer*.72),0,2*PI);c.stroke()
+        for(let j=0;j<18;j++){
+          const a=f.seed+j*TAU/18
+          const inner=outer*(.35+.35*((j*7)%5)/4)
+          const length=outer*(.2+.24*((j*3)%4)/3)
+          stroke([x+cos(a)*inner,py+sin(a)*inner*.72],[x+cos(a)*(inner+length),py+sin(a)*(inner+length)*.72],j%3?'#ffb52e':'#fffbe0',Math.max(2,4*(1-q)))
+          dot(x+cos(a+q*2.4)*outer*(.7+.2*(j%3)),py+sin(a+q*2.4)*outer*(.46+.18*(j%2)),Math.max(2,5*(1-q)),j%3?'#8c4a1e':'#ffd263')
+        }
+        c.globalAlpha=1
+        continue
+      }
       const rad=(impact?.57:kill?1.65:f.radius)*scale*Math.sqrt(q)
       const color=kill?'#ffd44b':impact?'#f1ff82':'#ffca49'
       c.globalAlpha=1-q*q
@@ -294,7 +328,7 @@ export function createView(canvas,overlay){
   function event(e){
     if(e.type==='fire'){flash=.094;hand++}
     if(['blast','hit','kill'].includes(e.type)){
-      fx.push({...e,age:0,life:e.type==='kill'?.55:.38,seed:Math.random()*PI})
+      fx.push({...e,age:0,life:e.type==='blast'?.82:e.type==='kill'?.55:.38,seed:Math.random()*PI})
     }
   }
   function prepare(r,control,dt){
