@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createRun, tick, pick, spawn, deployVine, cycleTactical, deployTactical} from '../garden-strike/estate/sim.js'
+import {createRun, createLevelRun, tick, pick, spawn, deployVine, cycleTactical, deployTactical} from '../garden-strike/estate/sim.js'
 import {CABIN, GLASS, PURIFIER, clearLine, seek, walkable} from '../garden-strike/estate/map.js'
 
 const dt = 1/60
@@ -463,6 +463,49 @@ test('potato mine stays unavailable in the first build',()=>{
   assert.equal(deployTactical(r,'mine',at),false)
   assert.equal(r.potatoMines.length,0)
   assert.equal(r.mineCharges,2)
+})
+
+test('level one advances through cleared gates and spawns the greenhouse boss',()=>{
+  const r=createLevelRun('pea')
+  assert.equal(r.levelMode,'level1')
+  assert.equal(r.levelSegment,1)
+  for(let segment=0;segment<4;segment++){
+    r.kills+=r.routeRequired
+    for(const m of r.mobs)m.hp=0
+    tick(r)
+    r.x=r.routeExit.x;r.z=r.routeExit.z
+    tick(r)
+    assert.equal(r.levelSegment,segment+2)
+    assert.equal(r.checkpoint,segment+1)
+  }
+  r.kills+=r.routeRequired
+  for(const m of r.mobs)m.hp=0
+  tick(r)
+  r.x=r.routeExit.x;r.z=r.routeExit.z
+  tick(r)
+  assert.ok(r.bossSpawned)
+  assert.ok(r.mobs.some(m=>m.type==='boss'))
+  assert.equal(r.mission,'击败巨型园丁')
+})
+
+test('level one keeps the greenhouse boss behind the final flower gate',()=>{
+  const r=createLevelRun('pea')
+  for(let segment=0;segment<5;segment++){
+    r.kills+=r.routeRequired
+    for(const m of r.mobs)m.hp=0
+    tick(r);tick(r)
+    if(segment<4){
+      r.x=r.routeExit.x;r.z=r.routeExit.z
+      tick(r)
+    }
+  }
+  assert.equal(r.segment,4)
+  assert.equal(r.routeOpen,true)
+  assert.equal(r.bossSpawned,false)
+  r.x=r.routeExit.x;r.z=r.routeExit.z
+  tick(r)
+  assert.equal(r.bossSpawned,true)
+  assert.equal(r.levelBoss?.type,'boss')
 })
 
 test('nearby zombies target and damage the nut wall before the player',()=>{

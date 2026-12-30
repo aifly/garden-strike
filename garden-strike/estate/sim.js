@@ -52,6 +52,16 @@ export const cards=[
 // Stop when there are fewer than three unpicked upgrades left.
 const maxLevel=cards.length-1
 
+// First linear campaign route. The free-roam estate keeps using createRun,
+// while this definition gates the same garden into five forward segments.
+export const LEVEL_ONE_SEGMENTS=[
+  {label:'南门草坪',mission:'清理南门草坪',start:{x:0,z:39},exit:{x:0,z:25},required:6,spawns:[['walker',0,33],['walker',-2,32],['walker',2,31],['runner',-3,29],['walker',3,28],['runner',0,27]]},
+  {label:'花坛小径',mission:'清理花坛小径',start:{x:0,z:25},exit:{x:0,z:10},required:8,spawns:[['walker',-3,21],['walker',3,21],['runner',-4,19],['runner',4,18],['shield',-2,16],['walker',2,15],['runner',-3,13],['shield',3,12]]},
+  {label:'喷泉广场',mission:'清理喷泉广场',start:{x:0,z:10},exit:{x:1,z:-17},required:8,spawns:[['walker',-4,4],['shield',-4,3],['thrower',-5,-1],['walker',-5,-2],['runner',-4,-6],['brute',3,-7],['shield',-2,-10],['walker',4,-12]]},
+  {label:'温室前廊',mission:'突破温室前廊',start:{x:1,z:-17},exit:{x:0,z:-30},required:7,spawns:[['shield',-3,-21],['shield',3,-22],['runner',-4,-24],['runner',4,-25],['thrower',-3,-27],['walker',3,-28],['brute',0,-29]]},
+  {label:'BOSS庭院',mission:'击败巨型园丁',start:{x:0,z:-30},exit:{x:0,z:-40},required:4,spawns:[['walker',-4,-34],['walker',4,-34],['shield',-3,-37],['runner',3,-37]],boss:{x:0,z:-46}}
+]
+
 export function createRun(plant='pea'){
   const capacity=plant==='pea'?30:plant==='vine'?18:plant==='chomper'?1:8
   const sunSeeds=SUN_SEED_POINTS.map((p,i)=>({x:p.x,z:p.z,label:'阳光种子 '+(i+1),kind:'seedling',max: SUN_SEED_HP,hp:SUN_SEED_HP,active:false,used:true,destroyed:false,hit:0}))
@@ -73,6 +83,103 @@ export function createRun(plant='pea'){
   }
   for(const [x,z] of [[2,25],[-4.2,25],[4.8,21],[-8.8,17],[2.8,13]])spawn(r,'walker',x,z)
   return r
+}
+
+export function createLevelRun(plant='pea'){
+  const r=createRun(plant)
+  r.levelMode='level1'
+  r.levelId=1
+  r.segment=0
+  r.segmentCount=LEVEL_ONE_SEGMENTS.length
+  r.levelSegment=1
+  r.levelSegments=LEVEL_ONE_SEGMENTS.map((item,index)=>({label:item.label,state:index===0?'current':'locked'}))
+  r.segmentLabel=LEVEL_ONE_SEGMENTS[0].label
+  r.routeSegments=LEVEL_ONE_SEGMENTS.map(({label,exit})=>({label,exit}))
+  r.routeExit={...LEVEL_ONE_SEGMENTS[0].exit}
+  r.routeOpen=false
+  r.routeKills=0
+  r.routeRequired=LEVEL_ONE_SEGMENTS[0].required
+  r.checkpoint=0
+  r.checkpointLabel='南门草坪'
+  r.checkpointState={x:r.x,z:r.z,hp:r.hp,ammo:r.ammo,energy:r.energy}
+  r.levelTime=0
+  r.bossSpawned=false
+  r.mission=LEVEL_ONE_SEGMENTS[0].mission
+  r.objective={...r.routeExit,label:'下一道花门'}
+  r.levelObjective=r.objective
+  r.levelKillsRemaining=r.routeRequired
+  r.mobs.length=0
+  spawnLevelSegment(r,0)
+  return r
+}
+
+function spawnLevelSegment(r,index){
+  const segment=LEVEL_ONE_SEGMENTS[index]
+  r.segment=index
+  r.levelSegment=index+1
+  r.segmentLabel=segment.label
+  r.mission=segment.mission
+  r.routeExit={...segment.exit}
+  r.routeOpen=false
+  r.routeKills=0
+  r.routeRequired=segment.required
+  r.objective={...r.routeExit,label:index===LEVEL_ONE_SEGMENTS.length-1?'Boss庭院':'下一道花门'}
+  r.levelObjective=r.objective
+  r.levelKillsRemaining=segment.required
+  if(Array.isArray(r.levelSegments))r.levelSegments.forEach((item,i)=>item.state=i<index?'complete':i===index?'current':'locked')
+  r.segmentStartKills=r.kills
+  r.nextSpawn=Infinity
+  for(const [type,x,z] of segment.spawns)spawn(r,type,x,z)
+  emit(r,'level-segment',{segment:index,label:segment.label,required:segment.required})
+}
+
+function constrainLevelPosition(r){
+  const segment=LEVEL_ONE_SEGMENTS[r.segment]
+  if(!segment)return
+  // The first level follows the northbound garden path. Keep the player
+  // behind the current flower gate until the segment is cleared.
+  r.z=Math.max(r.z,segment.exit.z)
+  r.x=clamp(r.x,-18,18)
+}
+
+function levelDirector(r,dt){
+  r.levelTime=(r.levelTime||0)+dt
+  const segment=LEVEL_ONE_SEGMENTS[r.segment]
+  if(!segment)return
+  r.routeKills=Math.max(0,r.kills-(r.segmentStartKills||0))
+  r.progress=Math.min(1,r.routeKills/segment.required)
+  r.levelKillsRemaining=Math.max(0,segment.required-r.routeKills)
+  r.mission=segment.mission+(r.routeOpen?' · 前往花门':' · 还需击败 '+Math.max(0,segment.required-r.routeKills)+' 只')
+  if(!r.routeOpen && r.routeKills>=segment.required && !r.mobs.length){
+    r.routeOpen=true
+    r.objective={...segment.exit,label:r.segment===LEVEL_ONE_SEGMENTS.length-1?'Boss入口':'下一道花门'}
+    r.levelObjective=r.objective
+    emit(r,'level-gate',{segment:r.segment,x:segment.exit.x,z:segment.exit.z})
+  }
+  if(!r.routeOpen)return
+  if(dist(r,segment.exit)>4)return
+  if(r.segment===LEVEL_ONE_SEGMENTS.length-1&&!r.bossSpawned){
+    r.bossSpawned=true
+    const boss=spawn(r,'boss',segment.boss.x,segment.boss.z)
+    r.levelBoss=boss
+    r.levelBossActive=true
+    boss.sporeAt=r.time+3
+    r.routeOpen=true
+    r.objective={x:boss.x,z:boss.z,label:'巨型园丁'}
+    r.levelObjective=r.objective
+    r.mission='击败巨型园丁'
+    emit(r,'boss',{text:'巨型园丁现身，守住温室入口'})
+    return
+  }
+  if(r.segment<LEVEL_ONE_SEGMENTS.length-1){
+    r.checkpoint=r.segment+1
+    r.checkpointLabel=LEVEL_ONE_SEGMENTS[r.checkpoint].label
+    r.checkpointState={x:segment.exit.x,z:segment.exit.z,hp:Math.min(100,r.hp+25),ammo:r.capacity,energy:Math.max(40,r.energy)}
+    r.hp=r.checkpointState.hp;r.ammo=r.checkpointState.ammo;r.energy=r.checkpointState.energy
+    spawnLevelSegment(r,r.segment+1)
+    emit(r,'checkpoint',{segment:r.checkpoint,label:LEVEL_ONE_SEGMENTS[r.checkpoint].label})
+    return
+  }
 }
 
 export function spawn(r,type,x,z){
@@ -355,6 +462,8 @@ function damage(r,m,n,y,headshot=false){
   emit(r,'kill',{...point(m),mob:m.type,yaw:m.yaw,id:m.id})
   r.kills++
   if(m.type==='boss'){
+    r.levelBossActive=false
+    r.levelBoss=m
     r.status='won'
     r.progress=1
     r.score+=5000
@@ -902,6 +1011,7 @@ export function tick(r,input={},dt=1/60){
   r.kick=Math.max(0,r.kick-7*dt)
   charge(r,dt*.75)
   movePlayer(r,input,dt)
+  if(r.levelMode==='level1')constrainLevelPosition(r)
   if(input.vine||input.secondary){
     const aim=input.aimPoint??{x:r.x+Math.sin(r.yaw)*10,z:r.z-Math.cos(r.yaw)*10}
     deployVine(r,aim)
@@ -916,7 +1026,8 @@ export function tick(r,input={},dt=1/60){
   restoreWeaponAfterMineDepletion(r)
   updateVine(r,dt)
   interact(r,input.interact)
-  director(r,dt)
+  if(r.levelMode==='level1')levelDirector(r,dt)
+  else director(r,dt)
   const weaponInput=r.tacticalMode==='weapon'&&!tacticalPlaced?input:{...input,fire:false}
   weapon(r,weaponInput,dt)
   r.shots=r.shots.filter(s=>fly(r,s,dt))

@@ -6,7 +6,7 @@ import {createEstate} from './world.js'
 import {poseCamera,aimPoint} from './camera.js'
 import {heightAt,clearLine} from './map.js'
 import {paint,warningMap,itemModel,projectile,decal} from './props.js?v=3'
-import {cabbageTarget} from './sim.js?v=3'
+import {cabbageTarget} from './sim.js?v=5'
 
 const {sin,cos,PI}=Math
 const TAU=PI*2
@@ -237,6 +237,75 @@ export function createView(canvas,overlay){
     const m=take('glow'+color,()=>new T.Sprite(new T.SpriteMaterial({
       map:glow,color,blending:T.AdditiveBlending,depthWrite:false,opacity:.84})),x,y,z)
     m.scale.set(size,size,1)
+  }
+  const levelRoute=[
+    {id:'A',segment:1,x:0,z:25,label:'花坛小径'},
+    {id:'B',segment:2,x:0,z:10,label:'喷泉广场'},
+    {id:'C',segment:3,x:1,z:-17,label:'温室前廊'},
+    {id:'D',segment:4,x:0,z:-30,label:'BOSS 庭院'},
+    {id:'BOSS',segment:5,x:0,z:-40,label:'BOSS 入口',boss:true}
+  ]
+  function makeRouteGate(){
+    const g=new T.Group()
+    const gold=new T.MeshPhongMaterial({color:0xffc43a,emissive:0x5b2905,shininess:70})
+    const green=new T.MeshPhongMaterial({color:0x3e8a2d,emissive:0x102e0b,shininess:35})
+    const post=new T.Mesh(new T.BoxGeometry(.22,2.5,.22),gold)
+    const panel=new T.Mesh(new T.BoxGeometry(3.2,.16,.18),green)
+    const arch=new T.Mesh(new T.TorusGeometry(1.55,.09,8,28,PI),gold)
+    arch.rotation.z=PI
+    post.position.set(-1.55,1.25,0)
+    const post2=post.clone()
+    post2.position.x=1.55
+    panel.position.y=2.35
+    arch.position.set(0,2.3,0)
+    g.add(post,post2,panel,arch)
+    const flower=new T.Mesh(new T.SphereGeometry(.18,12,8),new T.MeshBasicMaterial({color:0xffe36a}))
+    flower.position.set(0,2.3,.05)
+    g.add(flower)
+    g.userData.flower=flower
+    g.userData.gold=gold
+    g.userData.green=green
+    return g
+  }
+  function makeCheckpoint(){
+    const g=new T.Group()
+    const plate=new T.Mesh(new T.CylinderGeometry(.48,.48,.08,8),new T.MeshPhongMaterial({color:0x4aa65c,emissive:0x103c16,shininess:44}))
+    const gem=new T.Mesh(new T.OctahedronGeometry(.22),new T.MeshBasicMaterial({color:0xffe26a}))
+    gem.position.y=.36
+    g.add(plate,gem)
+    g.userData.gem=gem
+    return g
+  }
+  function levelDecor(r){
+    if(!r.levelMode)return
+    const gates=Array.isArray(r.levelGates)&&r.levelGates.length?r.levelGates:levelRoute
+    const segment=r.levelSegment??r.segment??1
+    for(const gate of gates){
+      const current=Number(gate.segment??0)===Number(segment)
+      const open=gate.open??(segment>(gate.segment??0)||(current&&r.routeOpen)||((gate.boss||gate.id==='BOSS')&&r.bossSpawned))
+      if(open)continue
+      const y=heightAt(gate.x,gate.z)
+      const model=take('levelGate'+gate.id,makeRouteGate,gate.x,y,gate.z)
+      model.rotation.y=gate.yaw??0
+      const boss=gate.boss||gate.id==='BOSS'
+      model.userData.gold.color.setHex(boss?0xff5a35:0xffc43a)
+      model.userData.green.color.setHex(boss?0x6d1d16:0x3e8a2d)
+      model.userData.flower.material.color.setHex(boss?0xff6a3b:0xffe36a)
+      model.userData.flower.scale.setScalar(1+.12*sin(r.time*5))
+      halo(gate.x,y+2.1,gate.z,boss?3.2:1.7,boss?0xff4e2f:0xffd85d)
+      shadow({x:gate.x,y,z:gate.z},2.4,1)
+    }
+    const checkpoint=(r.checkpoint&&typeof r.checkpoint==='object')
+      ?r.checkpoint
+      :(r.checkpointState||r.levelCheckpoint)
+    if(checkpoint&&Number.isFinite(checkpoint.x)&&Number.isFinite(checkpoint.z)){
+      const y=heightAt(checkpoint.x,checkpoint.z)
+      const model=take('levelCheckpoint',makeCheckpoint,checkpoint.x,y+.06,checkpoint.z)
+      model.userData.gem.position.y=.36+.08*sin(r.time*4)
+      model.rotation.y=r.time*.4
+      halo(checkpoint.x,y+1,checkpoint.z,1.5,0x74ff8c)
+      shadow({x:checkpoint.x,y,z:checkpoint.z},1.1,.8)
+    }
   }
   function enemy(m,t){
     const boss=m.type==='boss'
@@ -552,6 +621,7 @@ export function createView(canvas,overlay){
     poseCamera(camera,r,control.yaw,control.pitch,zoom,boom)
     for(const p of pools.values())p.count=0
     c.clearRect(0,0,w,h)
+    levelDecor(r)
     gardenItems(r)
     tacticalItems(r,control)
     vinePreview(r)

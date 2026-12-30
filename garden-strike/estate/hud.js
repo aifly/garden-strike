@@ -1,6 +1,6 @@
 import { BEDS, CABIN, FOUNTAIN, GLASS, HEDGES, RAMPS, TERRACE, TREES } from './map.js'
 import { PATHS } from './paths.js'
-import { cards } from './sim.js?v=3'
+import { cards } from './sim.js?v=5'
 
 const $ = id => document.getElementById(id)
 const names = {pea:'豌豆飞梭', cabbage:'卷心菜重炮', vine:'藤蔓捕手'}
@@ -17,6 +17,47 @@ function label(id, text) {
 function meter(id, value) {
   const el = $(id), width = percent(value)
   if (el.style.width !== width) el.style.width = width
+}
+
+const routeLabels = ['南门草坪','花坛小径','喷泉广场','温室前廊','BOSS庭院']
+
+function updateLevelRoute(run) {
+  const levelMode=!!(run.levelMode||run.mode==='level'||run.progressMode==='level')
+  $('mission').hidden=levelMode
+  $('levelRoute').hidden=!levelMode
+  if(!levelMode){
+    $('levelCheckpoint').hidden=true
+    $('levelBoss').hidden=true
+    return
+  }
+  // The simulation keeps `segment` zero-based for gates and exposes
+  // `levelSegment` as a one-based display value for saves and telemetry.
+  const raw=run.segment ?? run.segmentIndex ?? ((run.levelSegment??1)-1)
+  const segment=Math.max(0,Math.min(routeLabels.length-1,Number(raw)||0))
+  for(const node of document.querySelectorAll('[data-route-node]')){
+    const index=Number(node.dataset.routeNode)
+    node.classList.toggle('complete',index<segment)
+    node.classList.toggle('current',index===segment)
+    node.classList.toggle('locked',index>segment)
+  }
+  const rawObjective=run.levelObjective ?? run.objectiveLabel ?? run.mission ?? ''
+  const objective=typeof rawObjective==='object'
+    ? (rawObjective.label ?? rawObjective.text ?? rawObjective.name ?? '')
+    : String(rawObjective)
+  const remaining=run.levelKillsRemaining ?? run.killsRemaining
+  const suffix=Number.isFinite(remaining)?' · 还需击败 '+Math.max(0,Math.ceil(remaining))+' 只':''
+  label('levelRouteOrder',objective+suffix)
+  const checkpoint=run.checkpointLabel ?? run.checkpoint
+  $('levelCheckpoint').hidden=!checkpoint
+  if(checkpoint)label('levelCheckpoint',checkpoint)
+  const boss=run.levelBoss||run.boss||run.mobs?.find(m=>m.type==='boss')
+  const bossHp=Number(boss?.hp),bossMax=Number(boss?.max??boss?.maxHp)
+  const bossVisible=!!(run.bossActive||run.levelBossActive||run.bossSpawned||boss?.active)
+  $('levelBoss').hidden=!bossVisible
+  if(bossVisible){
+    label('levelBossName',boss?.name||'巨型园丁僵尸')
+    meter('levelBossHealth',Number.isFinite(bossHp)&&bossMax>0?bossHp/bossMax:1)
+  }
 }
 
 function dot(ctx, x, y, r, color) {
@@ -307,7 +348,7 @@ export function createHUD(actions) {
     $('lobby').hidden = false
     $('field').hidden = true
     for (const button of document.querySelectorAll('#lobby button')) button.disabled=false
-    start.querySelector('span').textContent = '开始出击'
+    start.querySelector('span').textContent = '开始第一关'
   }
 
   function loading() {
@@ -338,6 +379,7 @@ export function createHUD(actions) {
 
   function update(run, locked) {
     const now = performance.now()
+    updateLevelRoute(run)
     if (shownPlant!==run.plant) {
       shownPlant = run.plant
       label('pilot',names[run.plant])

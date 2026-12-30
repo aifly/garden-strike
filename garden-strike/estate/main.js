@@ -1,6 +1,6 @@
-import {createRun, tick, pick} from './sim.js?v=3'
-import {createHUD} from './hud.js?v=3'
-import {createView} from './view.js?v=3'
+import {createLevelRun, tick, pick} from './sim.js?v=5'
+import {createHUD} from './hud.js?v=5'
+import {createView} from './view.js?v=5'
 import {controls} from './input.js?v=3'
 import {wake, sound, toggle} from '../audio.js'
 
@@ -131,7 +131,7 @@ async function start(plant){
     await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
     view??=createView(canvas,document.getElementById('effects'))
     await view.ready
-    run=createRun(plant)
+    run=createLevelRun(plant)
     run.pitch=-.065
     play()
     if(hiddenDuringLoad||document.hidden)pause()
