@@ -90,7 +90,7 @@ function events(){
     if(e.type==='hurt'){
       document.getElementById('hurt').animate([{opacity:.78},{opacity:0}],{duration:320})
     }
-    if(e.type==='tactical-mode')hud.toast(e.mode==='mine'?'已选择 · 土豆地雷':e.mode==='wall'?'已选择 · 坚果墙':'已恢复主武器')
+    if(e.type==='tactical-mode')hud.toast(e.mode==='wall'?'已选择 · 坚果墙':'已恢复主武器')
     if(e.text)hud.toast(e.text)
     sound(e.type,e.cab)
     view.event(e)

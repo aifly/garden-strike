@@ -447,49 +447,22 @@ test('vine catcher places two anchors and controls nearby zombies for 4.6 second
   assert.ok(normal.z<39)
 })
 
-test('tactical slot cycles weapon, potato mine and nut wall without firing the main weapon',()=>{
+test('first-build tactical slot cycles weapon and nut wall without firing the main weapon',()=>{
   const r=empty()
   const ammo=r.ammo
   assert.equal(r.tacticalMode,'weapon')
-  assert.equal(cycleTactical(r),'mine')
+  assert.equal(cycleTactical(r),'wall')
   tick(r,{fire:true,tacticalPlace:true,aimPoint:{x:r.x,y:r.y+1,z:r.z-5}})
   assert.equal(r.ammo,ammo)
-  assert.equal(cycleTactical(r),'wall')
   assert.equal(cycleTactical(r),'weapon')
 })
 
-test('potato mine arms, explodes on contact and disappears without spawning a nut wall',()=>{
+test('potato mine stays unavailable in the first build',()=>{
   const r=empty()
   const at={x:0,z:34}
-  assert.equal(deployTactical(r,'mine',at),true)
-  assert.equal(r.mineCharges,1)
-  advance(r,.9)
-  assert.equal(r.potatoMines.length,1)
-  assert.equal(r.potatoMines[0].active,false)
-  advance(r,.2)
-  assert.equal(r.potatoMines[0].active,true)
-  const m=spawn(r,'walker',at.x,at.z)
-  tick(r)
-  assert.equal(m.hp,0)
+  assert.equal(deployTactical(r,'mine',at),false)
   assert.equal(r.potatoMines.length,0)
-  assert.equal(r.nutWalls.length,0)
-  assert.ok(r.events.some(e=>e.type==='mine-trigger'))
-  assert.ok(r.events.some(e=>e.type==='blast'))
-})
-
-test('mine depletion restores the weapon and allows firing again',()=>{
-  const r=empty()
-  r.mineCharges=1
-  cycleTactical(r)
-  assert.equal(r.tacticalMode,'mine')
-  const at={x:0,z:34}
-  const ammo=r.ammo
-  tick(r,{tacticalPlace:true,aimPoint:at})
-  assert.equal(r.mineCharges,0)
-  assert.equal(r.tacticalMode,'weapon')
-  assert.ok(r.events.some(e=>e.type==='tactical-mode'&&e.mode==='weapon'))
-  tick(r,{fire:true,tacticalPlace:true,aimPoint:{x:r.x,y:r.y+1,z:r.z-5}})
-  assert.ok(r.ammo<ammo)
+  assert.equal(r.mineCharges,2)
 })
 
 test('nearby zombies target and damage the nut wall before the player',()=>{

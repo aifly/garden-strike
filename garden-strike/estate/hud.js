@@ -3,8 +3,8 @@ import { PATHS } from './paths.js'
 import { cards } from './sim.js?v=3'
 
 const $ = id => document.getElementById(id)
-const names = {pea:'豌豆飞梭', cabbage:'卷心菜重炮', chomper:'大嘴花', vine:'藤蔓捕手'}
-const tacticalNames = {weapon:'战术槽', mine:'土豆地雷', wall:'坚果墙'}
+const names = {pea:'豌豆飞梭', cabbage:'卷心菜重炮', vine:'藤蔓捕手'}
+const tacticalNames = {weapon:'战术槽', wall:'坚果墙'}
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
 const percent = value => Math.round(clamp(value,0,1)*1000)/10 + '%'
 const format = value => value.toLocaleString('zh-CN')
@@ -217,7 +217,7 @@ const controls = [
   ['左键 / F','射击'],['右键','瞄准 / 蓄力'],
   ['Shift','冲刺'],['Space','闪避'],
   ['R','换弹'],['Q','释放大招'],
-  ['V','切换土豆地雷 / 坚果墙'],
+  ['V','切换坚果墙'],
   ['C','设网聚敌（藤蔓捕手）'],
   ['E','互动'],['Esc / P','暂停'],['M','庄园全图'],['1 / 2 / 3','选择强化']
 ]
@@ -276,7 +276,7 @@ export function createHUD(actions) {
       node('p','守住五波进攻。跟随青色标记启动净化器，最后击败巨型园丁。'),
       guide,
       node('p','击败敌人积累经验。升级时按 1、2、3 选取一项强化。'),
-      node('p',plant==='pea'?'万豆齐发可重创近敌，并强化接下来 5 秒的射击。':plant==='vine'?'按 C 设网聚敌，双锚点会形成藤蔓网面。':plant==='chomper'?'左键在 4 米内咬住最近的僵尸。':'卷心菜按住右键蓄力。陨石重击可轰炸瞄准区域。')
+      node('p',plant==='pea'?'万豆齐发可重创近敌，并强化接下来 5 秒的射击。':plant==='vine'?'按 C 设网聚敌，双锚点会形成藤蔓网面。':'卷心菜按住右键蓄力。陨石重击可轰炸瞄准区域。')
     )
     addButton('知道了',()=>start.focus(),'gold')
     modal.showModal()
@@ -343,11 +343,8 @@ export function createHUD(actions) {
       label('pilot',names[run.plant])
       $('portrait').src = '../assets/'+run.plant+'.svg'
       for (const icon of document.querySelectorAll('.cabbageIcon')) icon.hidden = run.plant!=='cabbage'
-      for (const icon of document.querySelectorAll('.chomperIcon')) icon.hidden = run.plant!=='chomper'
-      $('salvoIcon').hidden = run.plant==='cabbage' || run.plant==='chomper'
+      $('salvoIcon').hidden = run.plant==='cabbage'
       $('peaAmmo').hidden = !['pea','vine'].includes(run.plant)
-      $('ammo').classList.toggle('melee',run.plant==='chomper')
-      $('reload').hidden = run.plant==='chomper'
     }
     label('hp',Math.ceil(run.hp)+' / 100')
     label('shield',run.shield?'藤盾 +'+run.shield:'')
@@ -394,10 +391,9 @@ export function createHUD(actions) {
     label('tacticalCount',tacticalCount)
     label('cooldown',run.dodge>0?run.dodge.toFixed(1):'')
     $('ammo').classList.toggle('low',run.ammo<=run.capacity*.2)
-    const melee=run.plant==='chomper'
-    label('rounds',melee?'近战':String(run.ammo))
-    label('capacity',melee?'':' / '+run.capacity)
-    label('reloading',melee?'4.6m · 55°':run.reload>0?'换弹中':'R　换弹')
+    label('rounds',String(run.ammo))
+    label('capacity',' / '+run.capacity)
+    label('reloading',run.reload>0?'换弹中':'R　换弹')
     $('reload').querySelector('i').style.width = run.reload>0?percent(1-run.reload/run.reloadTime):'0%'
     $('cross').style.transform = 'scale('+(1+run.kick*.12)+')'
     $('charge').style.strokeDashoffset = String(1-run.charge)

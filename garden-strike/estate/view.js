@@ -35,7 +35,7 @@ export function createView(canvas,overlay){
   const renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:true,powerPreference:'high-performance'})
   const c=overlay.getContext('2d'),camera=new T.PerspectiveCamera(54,16/9,.075,260)
   const scene=new T.Scene(),garden=createEstate(scene)
-  const heroes={pea:buildPlant('pea'),cabbage:buildPlant('cabbage'),chomper:buildPlant('chomper'),vine:buildVineHero()}
+  const heroes={pea:buildPlant('pea'),cabbage:buildPlant('cabbage'),vine:buildVineHero()}
   const pools=new Map(),fx=[],worldBlasts=[]
   const blastCoreGeometry=new T.SphereGeometry(1,18,12)
   const blastSparkGeometry=new T.TetrahedronGeometry(1,0)
@@ -471,37 +471,6 @@ export function createView(canvas,overlay){
     ring.rotation.x=-PI/2
     ring.scale.setScalar(radius)
   }
-  function chomperPreview(r,control){
-    if(r.plant!=='chomper'||!control.aim)return
-    const half=55*PI/360,range=4.6
-    const group=take('chomperPreview',()=>{
-      const g=new T.Group()
-      const ring=new T.Mesh(new T.RingGeometry(.975,1,80),new T.MeshBasicMaterial({
-        color:0xd8ff42,transparent:true,opacity:.72,side:T.DoubleSide,depthWrite:false,toneMapped:false
-      }))
-      ring.rotation.x=-PI/2
-      const points=[]
-      for(const a of [-half,half])points.push(0,.025,0,sin(a)*range,.03,-cos(a)*range)
-      const geometry=new T.BufferGeometry()
-      geometry.setAttribute('position',new T.Float32BufferAttribute(points,3))
-      const cone=new T.LineSegments(geometry,new T.LineBasicMaterial({
-        color:0xfff07a,transparent:true,opacity:.88,depthWrite:false,toneMapped:false
-      }))
-      const face=new T.Mesh(new T.CircleGeometry(1,28,PI/2-half,half*2),new T.MeshBasicMaterial({
-        color:0xb4f52e,transparent:true,opacity:.08,side:T.DoubleSide,depthWrite:false,toneMapped:false
-      }))
-      face.rotation.x=-PI/2
-      g.add(face,ring,cone)
-      g.userData.ring=ring
-      g.userData.face=face
-      return g
-    },r.x,heightAt(r.x,r.z)+.075,r.z)
-    group.rotation.y=r.yaw
-    group.userData.ring.scale.setScalar(range)
-    group.userData.face.scale.setScalar(range)
-    group.userData.ring.material.opacity=.58+.12*sin(r.time*7)
-    group.userData.face.material.opacity=.065+.025*sin(r.time*7)
-  }
   function effects(r,muzzle,dt){
     if(flash>0&&boom>.54){
       const a=project(muzzle.x,muzzle.y,muzzle.z)
@@ -587,7 +556,6 @@ export function createView(canvas,overlay){
     tacticalItems(r,control)
     vinePreview(r)
     if(control.aim && control.aimPoint && r.plant==='cabbage' && !r.reload)forecast(r,control)
-    chomperPreview(r,control)
     for(const m of r.mobs)enemy(m,t)
     for(const a of r.hazards)hazard(a,t)
     const hero=take('hero'+r.plant,()=>heroes[r.plant],r.x,r.y+1.3+.046*sin(t*6),r.z)

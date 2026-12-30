@@ -15,7 +15,9 @@ const SUN_SEED_HP=90
 const VINE_RADIUS=4.6
 const VINE_DURATION=4.6
 const VINE_COOLDOWN=0
-const TACTICAL_MODES=['weapon','mine','wall']
+// Potato mine is kept in the experimental simulation code, but is not part
+// of the first playable build while its presentation is being redesigned.
+const TACTICAL_MODES=['weapon','wall']
 const MINE_RANGE=10
 const MINE_ARM_TIME=1
 const MINE_RADIUS=3.2
