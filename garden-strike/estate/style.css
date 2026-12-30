@@ -54,9 +54,9 @@ button svg,a svg { width:1.5em; height:1.5em; flex:none; stroke:currentColor; fi
 .estate svg:not(.plate-art) { width:2.75em; height:2em }
 .estate svg:last-child { transform:scaleX(-1) }
 .plant-row { display:flex; gap:.85em; align-items:stretch }
-.plant { display:flex; align-items:center; justify-content:center; gap:.38em; flex:1; min-width:0; min-height:5.45em; padding:.42em .2em; position:relative; white-space:normal; text-align:center }
-.plant img { width:3.75em; filter:drop-shadow(0 .2em .2em #071a0ccc) }
-.plant span { display:block; min-width:0; font-size:1.06em; line-height:1.16 }
+.plant { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.2em; flex:1; min-width:0; min-height:5.45em; padding:.55em .34em .62em; position:relative; white-space:normal; text-align:center }
+.plant img { width:3.25em; height:3.25em; flex:none; object-fit:contain; filter:drop-shadow(0 .2em .2em #071a0ccc) }
+.plant span { display:flex; flex-direction:column; justify-content:center; width:100%; min-width:0; font-size:1.06em; line-height:1.16; text-align:center }
 .plant small { display:block; color:#e1f2c4; font-size:.79em; line-height:1.18; margin-top:.16em; letter-spacing:.06em; white-space:normal; overflow-wrap:anywhere }
 .plant[aria-pressed=true] {
   background:linear-gradient(165deg,#8db618,#406c0b 67%,#4f7f14); border-color:#fff78b;
@@ -67,7 +67,8 @@ button svg,a svg { width:1.5em; height:1.5em; flex:none; stroke:currentColor; fi
   background:linear-gradient(#fff9ac,#ffb118); color:#65411b; font-weight:1000; width:1.5em; line-height:1.5em;
   text-shadow:none; box-shadow:0 .15em 0 #7b4b16;
 }
-.basics { display:flex; gap:1em; justify-content:center; font-size:.91em; margin-top:.6em; text-shadow:0 1px 2px #0a1903,0 0 .4em #041503 }
+.basics { display:flex; flex-wrap:wrap; gap:.48em .35em; justify-content:center; align-items:center; font-size:.91em; margin-top:.6em; text-shadow:0 1px 2px #0a1903,0 0 .4em #041503 }
+.basics > span { display:inline-flex; align-items:center; gap:.24em; white-space:nowrap; flex:none }
 kbd { font:inherit; font-weight:800; white-space:nowrap; padding:.12em .36em; border:1px solid #fff2baad; border-bottom-width:2px; background:#061f13bf; border-radius:.32em; color:#fff9d4 }
 #tools { display:flex; position:absolute; right:max(2.3vw,env(safe-area-inset-right)); top:max(3.5vh,env(safe-area-inset-top)); gap:.8em }
 .square { width:clamp(36px,6.6vmin,76px); aspect-ratio:1; display:grid; place-items:center; border-radius:28% }
