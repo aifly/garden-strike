@@ -75,15 +75,30 @@ export function itemModel(kind){
     piece(g,new T.SphereGeometry(1,12,8),0x73c52c,.22,.98,0,.42,.25,.16)
     piece(g,new T.SphereGeometry(1,12,8),0xffe65a,0,1.22,.02,.2,.2,.2,true)
   }else if(kind==='potatoMine'){
-    const body=piece(g,new T.SphereGeometry(1,18,12),0xc1843e,0,.56,0,.78,.55,.78)
-    body.scale.y=.72
-    for(const side of [-1,1]){
-      piece(g,new T.SphereGeometry(1,10,7),0x4a9d25,side*.38,.71,.02,.24,.12,.42)
-        .rotation.z=side*.45
+    // A chunky potato body, leafy crown and readable warning bud keep the
+    // placed mine visually solid while only the tactical preview is ghosted.
+    const body=piece(g,new T.SphereGeometry(1,22,14),0xb86b32,0,.6,0,1.05,.74,.88)
+    piece(g,new T.SphereGeometry(1,18,12),0xc9823c,-.05,.63,.75,.52,.22,.16)
+    const spots=[[-.5,.78,.84,.1,.075,.045],[.38,.82,.86,.09,.07,.04],[-.18,.43,.88,.075,.055,.035],[.5,.5,.7,.07,.05,.035]]
+    for(const [x,y,z,sx,sy,sz] of spots)
+      piece(g,new T.SphereGeometry(1,8,6),0x72401f,x,y,z,sx,sy,sz)
+    const leaves=[]
+    for(const [x,y,z,rx,rz,sx,sy,sz] of [
+      [-.22,1.32,.02,-.2,-.55,.3,.13,.62],
+      [.22,1.36,.02,.18,.55,.3,.13,.62],
+      [0,1.42,.08,0,0,.27,.13,.66]
+    ]){
+      const leaf=piece(g,new T.SphereGeometry(1,12,8),0x5aa52d,x,y,z,sx,sy,sz)
+      leaf.rotation.set(rx,0,rz)
+      leaves.push(leaf)
     }
-    const beacon=piece(g,cylinder,0xff3b22,0,1.14,0,.16,.18,.16,true)
-    beacon.rotation.x=Math.PI/2
+    const stalk=piece(g,cylinder,0x3f7d23,0,1.58,.02,.07,.32,.07)
+    const beacon=piece(g,new T.SphereGeometry(1,16,10),0xff3b22,0,1.88,.02,.18,.16,.18,true)
+    const beaconCore=piece(g,new T.SphereGeometry(1,12,8),0xfff28b,0,1.91,.14,.08,.07,.06,true)
     g.userData.beacon=beacon
+    g.userData.beaconCore=beaconCore
+    g.userData.stalk=stalk
+    g.userData.leaves=leaves
     g.userData.body=body
   }else if(kind==='nutWall'){
     const shell=piece(g,new T.SphereGeometry(1,22,14),0xc78a3d,0,1.18,0,2.15,1.35,.48)

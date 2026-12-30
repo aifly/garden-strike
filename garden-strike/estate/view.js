@@ -128,11 +128,20 @@ export function createView(canvas,overlay){
       const y=heightAt(mine.x,mine.z)
       const model=take('potatoMine'+mine.id,()=>itemModel('potatoMine'),mine.x,y,mine.z)
       model.rotation.y=mine.id*.73
+      const armed=!!mine.active
+      const bob=1+.025*sin(r.time*5+mine.id)
+      model.scale.setScalar((armed?1.08:1)*bob)
       const beacon=model.userData.beacon
-      if(beacon)beacon.scale.y=.75+.28*(.5+.5*sin(r.time*10))
+      const beaconCore=model.userData.beaconCore
+      const flash=.5+.5*sin(r.time*(armed?13:5)+mine.id)
+      const beaconPulse=.84+.26*flash
+      if(beacon){beacon.scale.set(.18*beaconPulse,.16*beaconPulse,.18*beaconPulse);beacon.material.color.setHex(armed?0xff2815:0xff6b24)}
+      if(beaconCore){const corePulse=.8+.35*flash;beaconCore.scale.set(.08*corePulse,.07*corePulse,.06*corePulse)}
       const ring=take('mineRing'+mine.id,()=>new T.Mesh(new T.RingGeometry(.96,1,72),new T.MeshBasicMaterial({color:0xff8a25,transparent:true,opacity:.72,side:T.DoubleSide,depthWrite:false})),mine.x,y+.035,mine.z)
       ring.rotation.x=-PI/2
-      ring.scale.setScalar(mine.radius||3.2)
+      ring.scale.setScalar((mine.radius||3.2)*(armed?1+.08*flash:1))
+      ring.material.color.setHex(armed?0xff5b19:0xffb52e)
+      ring.material.opacity=armed?.45+.28*flash:.38
       shadow({x:mine.x,y,z:mine.z},1.8,1.4)
     }
     const walls=r.nutWalls||r.walls||[]
@@ -285,6 +294,17 @@ export function createView(canvas,overlay){
         const base=Math.min(h*.31,Math.max(42,(f.radius||3.2)*scale))
         const outer=base*(.24+.98*grow)*collapse
         const core=outer*(.6-.25*q)
+        const flashPhase=Math.max(0,1-q/.17)
+        if(flashPhase>0){
+          c.globalAlpha=flashPhase*.8
+          const flashRadius=base*(.28+flashPhase*.82)
+          const flashGradient=c.createRadialGradient(x,py,0,x,py,flashRadius)
+          flashGradient.addColorStop(0,'#ffffff')
+          flashGradient.addColorStop(.18,'#fff7b0')
+          flashGradient.addColorStop(1,'#ff8b1800')
+          c.fillStyle=flashGradient
+          c.beginPath();c.arc(x,py,flashRadius,0,TAU);c.fill()
+        }
         c.globalAlpha=fade
         const gradient=c.createRadialGradient(x,py,0,x,py,Math.max(1,core))
         gradient.addColorStop(0,'#fffde6')
@@ -294,15 +314,27 @@ export function createView(canvas,overlay){
         c.fillStyle=gradient
         c.beginPath();c.arc(x,py,Math.max(1,core),0,2*PI);c.fill()
         c.strokeStyle='#fff4a1';c.lineWidth=Math.max(2,6*(1-q))
-        c.beginPath();c.arc(x,py,Math.max(1,outer),0,2*PI);c.stroke()
+        c.beginPath();c.ellipse(x,py,Math.max(1,outer),Math.max(1,outer*.42),0,0,TAU);c.stroke()
         c.strokeStyle='#ff6a1c';c.lineWidth=Math.max(2,11*(1-q))
-        c.beginPath();c.arc(x,py,Math.max(1,outer*.72),0,2*PI);c.stroke()
-        for(let j=0;j<18;j++){
-          const a=f.seed+j*TAU/18
+        c.beginPath();c.ellipse(x,py,Math.max(1,outer*.72),Math.max(1,outer*.3),0,0,TAU);c.stroke()
+        for(let j=0;j<24;j++){
+          const a=f.seed+j*TAU/24
           const inner=outer*(.35+.35*((j*7)%5)/4)
           const length=outer*(.2+.24*((j*3)%4)/3)
           stroke([x+cos(a)*inner,py+sin(a)*inner*.72],[x+cos(a)*(inner+length),py+sin(a)*(inner+length)*.72],j%3?'#ffb52e':'#fffbe0',Math.max(2,4*(1-q)))
-          dot(x+cos(a+q*2.4)*outer*(.7+.2*(j%3)),py+sin(a+q*2.4)*outer*(.46+.18*(j%2)),Math.max(2,5*(1-q)),j%3?'#8c4a1e':'#ffd263')
+          const drift=outer*(.48+.38*q)
+          dot(x+cos(a)*drift,py+sin(a)*drift*.62-outer*.24*q,Math.max(2,5*(1-q)),j%3?'#8c4a1e':'#ffd263')
+        }
+        if(q>.18){
+          const smokeQ=(q-.18)/.82
+          c.globalAlpha=(1-smokeQ)*.28
+          for(let j=0;j<7;j++){
+            const a=f.seed+j*TAU/7
+            const sx=x+cos(a)*outer*(.24+.5*smokeQ)
+            const sy=py-sin(Math.abs(a))*outer*.28-outer*(.12+.34*smokeQ)
+            c.fillStyle=j%2?'#6a4a32':'#b36b32'
+            c.beginPath();c.arc(sx,sy,Math.max(3,outer*(.08+.06*smokeQ)),0,TAU);c.fill()
+          }
         }
         c.globalAlpha=1
         continue
@@ -330,7 +362,7 @@ export function createView(canvas,overlay){
   function event(e){
     if(e.type==='fire'){flash=.094;hand++}
     if(['blast','hit','kill'].includes(e.type)){
-      fx.push({...e,age:0,life:e.type==='blast'?.82:e.type==='kill'?.55:.38,seed:Math.random()*PI})
+      fx.push({...e,age:0,life:e.type==='blast'?1.02:e.type==='kill'?.55:.38,seed:Math.random()*PI})
     }
   }
   function prepare(r,control,dt){
